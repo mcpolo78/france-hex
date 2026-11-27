@@ -1,13 +1,14 @@
 {
   "h3_resolution": 6,
-  "cells": 16350,
-  "departements": 96,
+  "cells": 18658,
+  "departements": 101,
   "themes": [
     "Population",
     "Revenus",
     "Énergie",
     "Relief",
     "Risques",
+    "Occupation du sol",
     "Équipements"
   ],
   "layers": [
@@ -228,6 +229,60 @@
       "url": "https://www.georisques.gouv.fr/doc-api"
     },
     {
+      "id": "sol_artificialise",
+      "label": "Occupation du sol : artificialisé",
+      "unit": "% de la surface",
+      "theme": "Occupation du sol",
+      "agg": "cell_mean",
+      "source": "CORINE Land Cover 2018 (Copernicus, SDES), tuiles IGN",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0"
+    },
+    {
+      "id": "sol_agricole",
+      "label": "Occupation du sol : agricole",
+      "unit": "% de la surface",
+      "theme": "Occupation du sol",
+      "agg": "cell_mean",
+      "source": "CORINE Land Cover 2018 (Copernicus, SDES), tuiles IGN",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0"
+    },
+    {
+      "id": "sol_foret",
+      "label": "Occupation du sol : forêts",
+      "unit": "% de la surface",
+      "theme": "Occupation du sol",
+      "agg": "cell_mean",
+      "source": "CORINE Land Cover 2018 (Copernicus, SDES), tuiles IGN",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0"
+    },
+    {
+      "id": "sol_naturel",
+      "label": "Occupation du sol : milieux semi-naturels",
+      "unit": "% de la surface",
+      "theme": "Occupation du sol",
+      "agg": "cell_mean",
+      "source": "CORINE Land Cover 2018 (Copernicus, SDES), tuiles IGN",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0"
+    },
+    {
+      "id": "sol_humide",
+      "label": "Occupation du sol : zones humides",
+      "unit": "% de la surface",
+      "theme": "Occupation du sol",
+      "agg": "cell_mean",
+      "source": "CORINE Land Cover 2018 (Copernicus, SDES), tuiles IGN",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0"
+    },
+    {
+      "id": "sol_eau",
+      "label": "Occupation du sol : surfaces en eau",
+      "unit": "% de la surface",
+      "theme": "Occupation du sol",
+      "agg": "cell_mean",
+      "source": "CORINE Land Cover 2018 (Copernicus, SDES), tuiles IGN",
+      "url": "https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0"
+    },
+    {
       "id": "eq_total",
       "label": "Équipements et services (tous)",
       "unit": "équipements",
@@ -358,6 +413,8 @@
     "Chaque commune est rattachée à la case qui contient son point intérieur.",
     "Revenus des cases et départements : moyenne des médianes communales pondérée par la population.",
     "Relief : altitude échantillonnée en 7 points par case (centre et mi-chemin des sommets).",
-    "Généralistes pour 10 000 habitants : non calculé pour les cases de moins de 500 habitants."
+    "Généralistes pour 10 000 habitants : non calculé pour les cases de moins de 500 habitants.",
+    "Occupation du sol en Guyane : l'intérieur n'est pas couvert par les tuiles CORINE utilisées.",
+    "Mayotte : pas de populations légales ni d'équipements géolocalisés dans ces millésimes."
   ]
 }

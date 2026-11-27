@@ -16,32 +16,35 @@ API = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=
 BATCH = 150
 
 
-def load(cells: list[str]) -> pd.DataFrame:
-    pts = []
-    for c in cells:
-        lat, lng = h3.cell_to_latlng(c)
-        # sommets ramenés à mi-chemin du centre pour rester dans la case
-        pts.append((c, lat, lng))
-        pts += [(c, (lat + a) / 2, (lng + b) / 2) for a, b in h3.cell_to_boundary(c)]
-    cache = RAW / "relief.jsonl"
-    done = {}
-    if cache.exists():
-        for line in cache.read_text().splitlines():
-            d = json.loads(line)
-            done[d["i"]] = d["z"]
-    def one(i: int) -> tuple[int, list[float]]:
-        chunk = pts[i:i + BATCH]
-        return i, get(API.format(lon="|".join(f"{p[2]:.5f}" for p in chunk),
-                                 lat="|".join(f"{p[1]:.5f}" for p in chunk))).json()["elevations"]
+def _points(c: str) -> list[tuple[float, float]]:
+    lat, lng = h3.cell_to_latlng(c)
+    # centre + sommets ramenés à mi-chemin du centre pour rester dans la case
+    return [(lat, lng)] + [((lat + a) / 2, (lng + b) / 2) for a, b in h3.cell_to_boundary(c)]
 
-    todo = [i for i in range(0, len(pts), BATCH) if len(done.get(i, [])) != len(pts[i:i + BATCH])]
-    with cache.open("a") as f, ThreadPoolExecutor(4) as pool:
-        for i, z in pool.map(one, todo):
-            done[i] = z
-            f.write(json.dumps({"i": i, "z": z}) + "\n")
-            f.flush()
-    z = np.concatenate([done[i] for i in sorted(done)])
-    df = pd.DataFrame({"h3": [p[0] for p in pts], "z": z})
+
+def load(cells: list[str]) -> pd.DataFrame:
+    """Altitudes par case ; le cache (une ligne par case) évite de redemander les cases connues."""
+    cache = RAW / "relief_cells.parquet"
+    known = pd.read_parquet(cache) if cache.exists() else pd.DataFrame(columns=["h3", "z"])
+    have = set(known.h3)
+    todo = [c for c in dict.fromkeys(cells) if c not in have]
+    per = 7
+    step = BATCH // per  # cases par appel
+
+    def one(chunk: list[str]) -> pd.DataFrame:
+        pts = [p for c in chunk for p in _points(c)]
+        z = get(API.format(lon="|".join(f"{p[1]:.5f}" for p in pts),
+                           lat="|".join(f"{p[0]:.5f}" for p in pts))).json()["elevations"]
+        return pd.DataFrame({"h3": chunk, "z": [z[i * per:(i + 1) * per] for i in range(len(chunk))]})
+
+    chunks = [todo[i:i + step] for i in range(0, len(todo), step)]
+    if chunks:
+        with ThreadPoolExecutor(4) as pool:
+            new = list(pool.map(one, chunks))
+        known = pd.concat([known, *new], ignore_index=True)
+        known.to_parquet(cache, index=False)
+    df = known[known.h3.isin(set(cells))].explode("z")
+    df["z"] = df.z.astype(float)
     df.loc[df.z < -1000, "z"] = np.nan  # -99999 : hors couverture (mer)
     g = df.groupby("h3").z
     return pd.DataFrame({"altitude_moy": g.mean(), "altitude_max": g.max(),

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import DeckGL, { type DeckGLRef } from "@deck.gl/react";
 import { H3HexagonLayer } from "@deck.gl/geo-layers";
 import { GeoJsonLayer } from "@deck.gl/layers";
-import { FlyToInterpolator, type MapViewState, type PickingInfo } from "@deck.gl/core";
+import { FlyToInterpolator, MapView, type MapViewState, type PickingInfo } from "@deck.gl/core";
+import { insetLayout } from "./insets";
 import { gridDisk } from "h3-js";
 import { fmt, loadAll, type DepRow, type Layer, type Manifest, type Row, type Ville } from "./data";
 import Explorer from "./Explorer";
@@ -10,6 +11,7 @@ import Villes, { RAYON } from "./Villes";
 import { makeScale, rgb, TERRAIN, terrainColor, type RGB } from "./color";
 
 const TERRAIN_ID = "terrain";
+const MAIN_VIEW = new MapView({ id: "main", controller: { dragRotate: true } });
 const NARROW = typeof window !== "undefined" && window.innerWidth < 640;
 const INITIAL_VIEW = NARROW
   ? { longitude: 2.6, latitude: 45.2, zoom: 4.1, pitch: 0, bearing: 0 }
@@ -36,6 +38,12 @@ export default function App() {
   const [selected, setSelected] = useState<Row | null>(null);
   const [panelOpen, setPanelOpen] = useState(!NARROW);
   const deckRef = useRef<DeckGLRef>(null);
+  const [height, setHeight] = useState(window.innerHeight);
+  useEffect(() => {
+    const on = () => setHeight(window.innerHeight);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
   const [mode, setMode] = useState<Mode>("carte");
   const [view, setView] = useState<MapViewState>(INITIAL_VIEW);
   const liveView = useRef<MapViewState>(INITIAL_VIEW);
@@ -101,6 +109,8 @@ export default function App() {
     return new Map(vals.map(([h, ], i) => [h, i / Math.max(vals.length - 1, 1)]));
   }, [data, lens]);
 
+  const domCells = useMemo(() => data?.cells.filter((c) => c.dep.startsWith("97")) ?? [], [data]);
+
   const fill = (c: Row): RGB =>
     lens === TERRAIN_ID ? terrainColor(num(c.altitude_moy)) : scale!.color(num(c[lens]));
 
@@ -121,6 +131,19 @@ export default function App() {
           highlightColor: [255, 214, 102, 220],
           updateTriggers: { getFillColor: [lens, scale], getElevation: [relief3d, rank] },
           transitions: { getFillColor: 300, getElevation: 400 },
+        }),
+        // copie légère pour les encarts outre-mer (seules les cases des DOM, à plat)
+        new H3HexagonLayer<Row>({
+          id: "dom-cases",
+          data: domCells,
+          getHexagon: (d) => d.h3,
+          getFillColor: (d) => fill(d),
+          extruded: false,
+          coverage: 0.9,
+          pickable: true,
+          autoHighlight: true,
+          highlightColor: [255, 214, 102, 220],
+          updateTriggers: { getFillColor: [lens, scale] },
         }),
         new GeoJsonLayer({
           id: "departements",
@@ -171,6 +194,9 @@ export default function App() {
     };
   };
 
+  const showInsets = mode !== "explorateur";
+  const insets = insetLayout(height, showInsets);
+
   if (error) return <div className="splash">Impossible de charger les données : {error}</div>;
   if (!data) return <div className="splash"><div className="spinner" />Chargement de 16 000 cases…</div>;
 
@@ -188,23 +214,31 @@ export default function App() {
           if (Math.hypot(e.clientX - x, e.clientY - y) > 5) return;
           const r = e.currentTarget.getBoundingClientRect();
           const pick = deckRef.current?.pickObject({ x: e.clientX - r.left, y: e.clientY - r.top, radius: 2 });
-          const obj = (pick?.layer?.id === "cases" ? pick.object : null) as Row | null;
+          const obj = (pick?.layer?.id === "cases" || pick?.layer?.id === "dom-cases" ? pick.object : null) as Row | null;
           setSelected(obj);
           if (obj) setPanelOpen(true);
         }}
       >
       <DeckGL
-        initialViewState={view}
-        onViewStateChange={({ viewState }) => {
-          liveView.current = viewState as MapViewState;
+        views={[MAIN_VIEW, ...insets.map((i) => i.view)]}
+        layerFilter={({ layer, viewport }) =>
+          viewport.id === "main" ? layer.id !== "dom-cases" : layer.id === "dom-cases" || layer.id === "bassin-ville"}
+        initialViewState={{ main: view }}
+        onViewStateChange={({ viewId, viewState }) => {
+          if (viewId === "main") liveView.current = viewState as MapViewState;
         }}
-        controller={{ dragRotate: true }}
         layers={layers}
         getTooltip={tooltip as never}
         ref={deckRef}
         style={{ position: "absolute", inset: "0" }}
       />
       </div>
+
+      {showInsets && insets.map((i) => (
+        <div key={i.id} className="inset" style={{ left: i.x, top: i.y, width: i.size, height: i.size }}>
+          <span>{i.nom}</span>
+        </div>
+      ))}
 
       <header className="title">
         <h1>France Hex</h1>

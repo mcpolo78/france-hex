@@ -14,7 +14,7 @@ import pandas as pd
 from ..grid import RES
 from ..http import download
 
-CONTOURS = "https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/communes-version-simplifiee.geojson"
+CONTOURS = "https://raw.githubusercontent.com/gregoiredavid/france-geojson/master/communes-avec-outre-mer.geojson"
 POP = "https://www.insee.fr/fr/statistiques/fichier/8290591/ensemble.zip"
 FILOSOFI = "https://www.insee.fr/fr/statistiques/fichier/7756729/base-cc-filosofi-2021-geo2025_csv.zip"
 FILOSOFI_MEASURES = {"MED_SL": "niveau_vie_median", "PR_MD60": "taux_pauvrete"}
@@ -40,7 +40,7 @@ def revenus() -> pd.DataFrame:
 
 
 def load() -> pd.DataFrame:
-    geo = gpd.read_file(download(CONTOURS, "communes.geojson")).rename(columns={"code": "insee"})
+    geo = gpd.read_file(download(CONTOURS, "communes_om.geojson")).rename(columns={"code": "insee"})
     geo = geo[geo.geometry.notna() & ~geo.geometry.is_empty]
     pts = geo.geometry.representative_point()
     geo["lat"], geo["lng"] = pts.y, pts.x

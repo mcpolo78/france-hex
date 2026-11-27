@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import grid
-from .sources import communes, energie, equipements, relief, risques
+from .sources import communes, energie, equipements, occupation, relief, risques
 
 OUT = Path(__file__).resolve().parents[2] / "data" / "out"
 CELL_KM2 = 36.13  # surface moyenne d'une case H3 de résolution 6
@@ -30,6 +30,10 @@ RISQUE_LABELS = {"inondation": "inondation", "submersion_marine": "submersion ma
                  "industriel": "risque industriel", "nucleaire": "risque nucléaire",
                  "rupture_barrage": "rupture de barrage"}
 
+SOL_LABELS = {"artificialise": "artificialisé", "agricole": "agricole", "foret": "forêts",
+              "naturel": "milieux semi-naturels", "humide": "zones humides", "eau": "surfaces en eau"}
+CLC = "https://www.statistiques.developpement-durable.gouv.fr/corine-land-cover-0"
+
 LAYERS = [
     layer("population", "Population", "habitants", "Population", "INSEE, populations légales 2022", INSEE_POP),
     layer("densite", "Densité", "hab./km²", "Population", "INSEE, populations légales 2022", INSEE_POP, "derived"),
@@ -47,6 +51,9 @@ LAYERS = [
           "Géorisques, base GASPAR", GEORISQUES, "mean"),
     *[layer(f"risque_{k}", f"Communes exposées : {lbl}", "% des communes", "Risques", "Géorisques, base GASPAR",
             GEORISQUES, "share") for k, lbl in RISQUE_LABELS.items()],
+    *[layer(f"sol_{k}", f"Occupation du sol : {lbl}", "% de la surface", "Occupation du sol",
+            "CORINE Land Cover 2018 (Copernicus, SDES), tuiles IGN", CLC, "cell_mean")
+      for k, lbl in SOL_LABELS.items()],
     *[layer(k, lbl, "équipements", "Équipements", "INSEE, Base permanente des équipements 2025", BPE, "cell_sum")
       for k, (lbl, _) in equipements.CATEGORIES.items()],
     layer("generalistes_10k", "Médecins généralistes pour 10 000 habitants", "pour 10 000 hab.", "Équipements",
@@ -69,13 +76,22 @@ def aggregate(com: pd.DataFrame, key: str) -> pd.DataFrame:
     """Agrège les indicateurs communaux sur une clé (case H3 ou département)."""
     g = com.groupby(key)
     out = g.agg(surface_km2=("surface_km2", "sum"), communes=("insee", "count"))
-    out = out.join(g[by("sum")].sum()).join(g[by("mean")].mean())
+    # min_count=1 : une zone sans aucune donnée reste « non disponible » plutôt que 0
+    out = out.join(g[by("sum")].sum(min_count=1)).join(g[by("mean")].mean())
     out = out.join(100 * g[by("share")].mean())
     renouv = g[[f"mw_{f}" for f in energie.RENOUV]].sum().sum(axis=1)
     out["part_renouvelable"] = 100 * renouv / out.mw_total.where(out.mw_total > 0)
     for col in by("mean_pop"):
         out[col] = weighted(com, key, col)
     return out
+
+
+def load_sol(cells: pd.DataFrame) -> pd.DataFrame:
+    dom = cells.dep.isin(grid.DOM)
+    parts = [occupation.load(list(cells.h3[~dom]), "FR")]
+    if dom.any():
+        parts.append(occupation.load(list(cells.h3[dom]), "DOM"))
+    return pd.concat(parts).set_index("h3")
 
 
 def main() -> None:
@@ -88,13 +104,14 @@ def main() -> None:
     rq = risques.load(list(com.insee))
     print(f"risques : {com.insee.isin(rq.insee).mean():.1%} des communes renseignées")
     com = com.merge(en, on="insee", how="left").merge(rq, on="insee", how="left")
+    com["dep"] = grid.dep_of(com.insee)
     mw = [c for c in com.columns if c.startswith("mw_")]
     com[mw + ["nb_catnat"]] = com[mw + ["nb_catnat"]].fillna(0)
 
     # cases côtières dont le centre tombe en mer : on les ajoute si une commune y est rattachée
     extra = com.loc[~com.h3.isin(cells.h3), ["h3", "insee"]].drop_duplicates("h3")
     ll = extra.h3.map(grid.h3.cell_to_latlng)
-    cells = pd.concat([cells, pd.DataFrame({"h3": extra.h3, "dep": extra.insee.str[:2],
+    cells = pd.concat([cells, pd.DataFrame({"h3": extra.h3, "dep": grid.dep_of(extra.insee),
                                             "lat": [p[0] for p in ll], "lng": [p[1] for p in ll]})],
                       ignore_index=True)
 
@@ -102,17 +119,23 @@ def main() -> None:
     c = (cells.set_index("h3")
          .join(aggregate(com, "h3"))
          .join(relief.load(list(cells.h3)).set_index("h3"))
-         .join(eq))
-    c[["population", *by("cell_sum")]] = c[["population", *by("cell_sum")]].fillna(0)
+         .join(eq)
+         .join(load_sol(cells)))
+    # 0 là où la source couvre le département, « non disponible » sinon (Mayotte : pas de
+    # populations légales ni d'équipements géolocalisés dans ces millésimes)
+    pop_ok = c.dep.isin(com.loc[com.population.notna(), "dep"])
+    eq_ok = c.dep.isin(c.loc[c.eq_total > 0, "dep"])
+    c.loc[pop_ok, "population"] = c.loc[pop_ok, "population"].fillna(0)
+    c.loc[eq_ok, by("cell_sum")] = c.loc[eq_ok, by("cell_sum")].fillna(0)
     c["densite"] = c.population / CELL_KM2
     c["generalistes_10k"] = 1e4 * c.eq_generalistes / c.population.where(c.population >= 500)
     c = c.drop(columns=["surface_km2"]).round(2)
     c.reset_index().to_parquet(OUT / "cells.parquet", index=False)
 
-    com["dep"] = com.insee.str[:2]
     d = grid.departements().set_index("code")[["nom"]].join(aggregate(com, "dep"))
     d = d.join(c.groupby("dep")[["altitude_moy", "altitude_max"]].agg({"altitude_moy": "mean", "altitude_max": "max"}))
-    d = d.join(c.groupby("dep")[by("cell_sum")].sum())
+    d = d.join(c.groupby("dep")[by("cell_sum")].sum(min_count=1))
+    d = d.join(c.groupby("dep")[by("cell_mean")].mean())
     d["densite"] = d.population / d.surface_km2
     d["generalistes_10k"] = 1e4 * d.eq_generalistes / d.population
     d = d.round(2)
@@ -126,14 +149,18 @@ def main() -> None:
             "Revenus des cases et départements : moyenne des médianes communales pondérée par la population.",
             "Relief : altitude échantillonnée en 7 points par case (centre et mi-chemin des sommets).",
             "Généralistes pour 10 000 habitants : non calculé pour les cases de moins de 500 habitants.",
+            "Occupation du sol en Guyane : l'intérieur n'est pas couvert par les tuiles CORINE utilisées.",
+            "Mayotte : pas de populations légales ni d'équipements géolocalisés dans ces millésimes.",
         ],
     }
     # grandes villes pour les « vues villes » du site
     villes = com.nlargest(30, "population")[["insee", "nom", "population", "lat", "lng", "h3", "dep"]]
     villes.round({"lat": 5, "lng": 5}).to_json(OUT / "villes.json", orient="records", force_ascii=False, indent=1)
 
-    # contours des départements pour le site (bordures de la carte)
-    grid.departements().to_file(OUT / "departements.geojson", driver="GeoJSON")
+    # contours des départements pour le site (bordures de la carte), simplifiés (~300 m)
+    deps_geo = grid.departements()
+    deps_geo["geometry"] = deps_geo.geometry.simplify(0.003)
+    deps_geo.to_file(OUT / "departements.geojson", driver="GeoJSON", COORDINATE_PRECISION=4)
     (OUT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 
     print(f"{len(c)} cases, {len(d)} départements, {len(LAYERS)} couches, population {int(c.population.sum()):,}")

@@ -20,29 +20,33 @@ RISQUES = {"11": "inondation", "117": "submersion_marine", "12": "mouvement_terr
 
 
 def _fetch(ep: str, codes: list[str], batch: int) -> list[dict]:
+    """Télécharge par lots de communes ; le cache retient les codes déjà traités."""
     cache = RAW / f"georisques_{ep}.jsonl"
-    done = set()
+    done: set[str] = set()
+    rows_all: list[dict] = []
     if cache.exists():
         for line in cache.read_text().splitlines():
-            done.add(json.loads(line)["_batch"])
-    def one(i: int) -> tuple[int, list[dict]]:
-        chunk, page, rows = codes[i:i + batch], 1, []
+            d = json.loads(line)
+            done.update(d.get("codes", []))
+            rows_all += d["rows"]
+    todo = [c for c in codes if c not in done]
+
+    def one(chunk: list[str]) -> tuple[list[str], list[dict]]:
+        page, rows = 1, []
         while True:
             d = get(API.format(ep=ep, codes=",".join(chunk), page=page)).json()
             rows += d["data"] or []
             if page >= d["total_pages"]:
-                return i, rows
+                return chunk, rows
             page += 1
 
-    todo = [i for i in range(0, len(codes), batch) if i not in done]
+    chunks = [todo[i:i + batch] for i in range(0, len(todo), batch)]
     with cache.open("a") as f, ThreadPoolExecutor(4) as pool:
-        for i, rows in pool.map(one, todo):
-            f.write(json.dumps({"_batch": i, "rows": rows}) + "\n")
+        for chunk, rows in pool.map(one, chunks):
+            f.write(json.dumps({"codes": chunk, "rows": rows}) + "\n")
             f.flush()
-    out = []
-    for line in cache.read_text().splitlines():
-        out += json.loads(line)["rows"]
-    return out
+            rows_all += rows
+    return rows_all
 
 
 def load(codes: list[str]) -> pd.DataFrame:

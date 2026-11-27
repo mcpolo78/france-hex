@@ -1,0 +1,52 @@
+name: Mise à jour des données
+
+# Relance le pipeline une fois par mois et pousse les sorties si elles ont changé.
+# Le push sur main déclenche ensuite le redéploiement Vercel.
+on:
+  schedule:
+    - cron: "0 4 3 * *" # le 3 de chaque mois à 4 h UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: donnees
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: pipeline/uv.lock
+
+      # Relief et occupation du sol ne changent pas d'un mois à l'autre : on garde leur cache.
+      - name: Cache des données lentes à télécharger
+        uses: actions/cache@v4
+        with:
+          path: |
+            data/raw/relief_cells.parquet
+            data/raw/clc
+          key: donnees-statiques-v1
+
+      - name: Pipeline
+        working-directory: pipeline
+        run: uv run python -m france_hex.build
+
+      - name: Pousser les sorties si elles ont changé
+        run: |
+          if git diff --quiet -- data/out; then
+            echo "Aucun changement dans les données."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/out
+          git commit -m "Données : mise à jour mensuelle automatique"
+          git push

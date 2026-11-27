@@ -37,7 +37,7 @@ def load() -> pd.DataFrame:
     df = duckdb.sql(f"""
         SELECT TRY_CAST(LATITUDE AS DOUBLE) AS lat, TRY_CAST(LONGITUDE AS DOUBLE) AS lng, {flags}
         FROM '{path}'
-        WHERE DEP NOT LIKE '97%' AND TRY_CAST(LATITUDE AS DOUBLE) IS NOT NULL
+        WHERE TRY_CAST(LATITUDE AS DOUBLE) IS NOT NULL
     """).df()
     df["h3"] = [h3.latlng_to_cell(a, b, RES) for a, b in zip(df.lat, df.lng)]
     return df.groupby("h3")[list(CATEGORIES)].sum().reset_index()

@@ -8,11 +8,13 @@ RAW = Path(__file__).resolve().parents[2] / "data" / "raw"
 RAW.mkdir(parents=True, exist_ok=True)
 
 
-def get(url: str, tries: int = 8, timeout: int = 60, **kw) -> requests.Response:
+def get(url: str, tries: int = 8, timeout: int = 60, allow_404: bool = False, **kw) -> requests.Response:
     last = None
     for i in range(tries):
         try:
             r = requests.get(url, timeout=timeout, **kw)
+            if allow_404 and r.status_code == 404:
+                return r
             r.raise_for_status()
             return r
         except requests.RequestException as e:

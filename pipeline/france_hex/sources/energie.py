@@ -19,7 +19,10 @@ RENOUV = ["hydraulique", "eolien", "solaire", "bioenergies"]
 def load() -> pd.DataFrame:
     """Une ligne par commune : MW installés par filière, total et part renouvelable."""
     df = pd.read_csv(download(URL, "energie.csv"), sep=";", dtype=str, encoding="utf-8-sig")
-    df["insee"] = df.codeinseecommuneimplantation.fillna(df.codeinseecommune)
+    df["insee"] = df.codeinseecommuneimplantation.fillna(df.codeinseecommune).fillna("")
+    # arrondissements de Paris, Marseille et Lyon ramenés à la commune
+    plm = df.insee.str.match(r"^(751|132|6938)")
+    df.loc[plm, "insee"] = df.loc[plm, "insee"].str[:3].map({"751": "75056", "132": "13055", "693": "69123"})
     df["mw"] = pd.to_numeric(df.puismaxinstallee, errors="coerce").fillna(0) / 1000
     df = df[df.filiere.isin(FILIERES)]
     wide = df.pivot_table(index="insee", columns="filiere", values="mw", aggfunc="sum", fill_value=0)

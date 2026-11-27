@@ -176,3 +176,14 @@ select {
 .dep-table { table-layout: fixed; }
 .dep-table th:first-child { width: 44%; }
 .dep-table th { overflow: hidden; text-overflow: ellipsis; }
+
+/* Encarts outre-mer */
+.inset {
+  position: absolute; pointer-events: none; border: 1px solid var(--border); border-radius: 6px;
+  background: transparent;
+}
+.inset span {
+  position: absolute; left: 6px; top: 4px; font-size: 10.5px; color: var(--ink-2);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+@media (max-width: 640px) { .inset span { display: none; } }
