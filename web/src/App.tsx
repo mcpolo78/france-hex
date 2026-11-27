@@ -11,6 +11,7 @@ import Explorer from "./Explorer";
 import Lentilles from "./Lentilles";
 import Tuile from "./Tuile";
 import Legende from "./Legende";
+import Comparer from "./Comparer";
 import Villes, { RAYON } from "./Villes";
 import { makeScale, rgb, TERRAIN, terrainColor, type RGB } from "./color";
 
@@ -28,7 +29,7 @@ const FICHE = [
 ];
 
 type Data = { manifest: Manifest; cells: Row[]; deps: DepRow[]; contours: { features: { properties: { code: string } }[] }; villes: Ville[] };
-type Mode = "carte" | "explorateur" | "villes";
+type Mode = "carte" | "explorateur" | "villes" | "comparer";
 
 function num(v: unknown): number | null {
   return v === null || v === undefined ? null : Number(v);
@@ -59,6 +60,9 @@ export default function App() {
   const [ey, setEy] = useState("generalistes_10k");
   const [ville, setVille] = useState<Ville | null>(null);
   const [commune, setCommune] = useState<Commune | null>(null);
+  const [cmpA, setCmpA] = useState<string | null>("75");
+  const [cmpB, setCmpB] = useState<string | null>("48");
+  const nextSlot = useRef<"A" | "B">("A");
 
   const flyTo = (v: Partial<MapViewState>) =>
     setView({ ...liveView.current, ...v, transitionDuration: 1200, transitionInterpolator: new FlyToInterpolator() } as MapViewState);
@@ -194,6 +198,20 @@ export default function App() {
           lineWidthMinPixels: 3,
           parameters: { depthCompare: "always", depthWriteEnabled: false },
         }),
+        new GeoJsonLayer({
+          id: "comparaison",
+          data: {
+            type: "FeatureCollection",
+            features: mode === "comparer" ? data.contours.features.filter((f) => f.properties.code === cmpA || f.properties.code === cmpB) : [],
+          } as never,
+          stroked: true,
+          filled: true,
+          getFillColor: (f: { properties: { code: string } }) => (f.properties.code === cmpA ? [255, 214, 102, 50] : [111, 180, 255, 50]),
+          getLineColor: (f: { properties: { code: string } }) => (f.properties.code === cmpA ? [255, 214, 102, 255] : [111, 180, 255, 255]),
+          lineWidthMinPixels: 3,
+          updateTriggers: { getFillColor: [cmpA, cmpB], getLineColor: [cmpA, cmpB] },
+          parameters: { depthCompare: "always", depthWriteEnabled: false },
+        }),
         new H3HexagonLayer<Row>({
           id: "case-choisie",
           data: selected ? [selected] : [],
@@ -256,6 +274,13 @@ export default function App() {
           const r = e.currentTarget.getBoundingClientRect();
           const pick = deckRef.current?.pickObject({ x: e.clientX - r.left, y: e.clientY - r.top, radius: 2 });
           const obj = (pick?.layer?.id === "cases" || pick?.layer?.id === "dom-cases" ? pick.object : null) as Row | null;
+          if (mode === "comparer") {
+            if (obj) {
+              (nextSlot.current === "A" ? setCmpA : setCmpB)(obj.dep);
+              nextSlot.current = nextSlot.current === "A" ? "B" : "A";
+            }
+            return;
+          }
           setSelected(obj);
           setCommune(null);
           if (obj) setPanelOpen(true);
@@ -264,7 +289,7 @@ export default function App() {
       <DeckGL
         views={[MAIN_VIEW, ...insets.map((i) => i.view)]}
         layerFilter={({ layer, viewport }) =>
-          viewport.id === "main" ? layer.id !== "dom-cases" : layer.id === "dom-cases" || layer.id === "bassin-ville" || layer.id === "case-choisie"}
+          viewport.id === "main" ? layer.id !== "dom-cases" : layer.id === "dom-cases" || layer.id === "bassin-ville" || layer.id === "case-choisie" || layer.id === "comparaison"}
         initialViewState={{ main: view }}
         onViewStateChange={({ viewId, viewState }) => {
           if (viewId !== "main") return;
@@ -295,7 +320,7 @@ export default function App() {
         <h1>France Hex</h1>
         <p>{fmt(data.manifest.cells)} cases · {data.manifest.layers.length} couches de données publiques</p>
         <nav className="modes" aria-label="Mode">
-          {(["carte", "explorateur", "villes"] as Mode[]).map((m) => (
+          {(["carte", "explorateur", "villes", "comparer"] as Mode[]).map((m) => (
             <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m}
               onClick={() => {
                 setMode(m);
@@ -303,10 +328,11 @@ export default function App() {
                   setLens(ex);
                   flyTo(NARROW ? { latitude: 42.5, longitude: 2.6, zoom: 3.9 } : { latitude: 44.6, longitude: 2.0, zoom: 4.8 });
                 }
-                if (m === "carte") flyTo({ ...INITIAL_VIEW });
+                if (m === "carte" || m === "comparer") flyTo({ ...INITIAL_VIEW });
+                if (m === "comparer") { setSelected(null); setPanelOpen(true); }
                 if (m !== "villes" && ville) pickVille(null);
               }}>
-              {{ carte: "Carte", explorateur: "Explorateur", villes: "Villes" }[m]}
+              {{ carte: "Carte", explorateur: "Explorateur", villes: "Villes", comparer: "Comparer" }[m]}
             </button>
           ))}
         </nav>
@@ -326,6 +352,9 @@ export default function App() {
           {panelOpen ? "Masquer" : "Lentilles"}
         </button>
         <div className="panel-body">
+          {mode === "comparer" && (
+            <Comparer deps={data.deps} layerById={layerById} a={cmpA} b={cmpB} setA={setCmpA} setB={setCmpB} onLens={setLens} />
+          )}
           {selected && (
             <section className="fiche">
               <div className="fiche-head">
