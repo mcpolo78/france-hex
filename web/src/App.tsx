@@ -12,6 +12,7 @@ import Lentilles from "./Lentilles";
 import Tuile from "./Tuile";
 import Legende from "./Legende";
 import Comparer from "./Comparer";
+import Recits, { RECITS } from "./Recits";
 import Villes, { RAYON } from "./Villes";
 import { makeScale, rgb, TERRAIN, terrainColor, type RGB } from "./color";
 
@@ -29,7 +30,7 @@ const FICHE = [
 ];
 
 type Data = { manifest: Manifest; cells: Row[]; deps: DepRow[]; contours: { features: { properties: { code: string } }[] }; villes: Ville[] };
-type Mode = "carte" | "explorateur" | "villes" | "comparer";
+type Mode = "carte" | "explorateur" | "villes" | "comparer" | "recits";
 
 function num(v: unknown): number | null {
   return v === null || v === undefined ? null : Number(v);
@@ -63,6 +64,19 @@ export default function App() {
   const [cmpA, setCmpA] = useState<string | null>("75");
   const [cmpB, setCmpB] = useState<string | null>("48");
   const nextSlot = useRef<"A" | "B">("A");
+  const [recitI, setRecitI] = useState(0);
+  const goRecit = (i: number) => {
+    const e = RECITS[i];
+    setRecitI(i);
+    setSelected(null);
+    setLens(e.lens);
+    setRelief3d(!!e.relief3d);
+    // sur mobile, le panneau couvre le bas : on dézoome et on décale la vue vers le haut
+    const v = NARROW && e.vue.zoom
+      ? { ...e.vue, zoom: e.vue.zoom - 1.2, latitude: (e.vue.latitude ?? 46) - 2.5 / 2 ** (e.vue.zoom - 5) }
+      : e.vue;
+    flyTo({ pitch: 0, bearing: 0, ...v });
+  };
 
   const flyTo = (v: Partial<MapViewState>) =>
     setView({ ...liveView.current, ...v, transitionDuration: 1200, transitionInterpolator: new FlyToInterpolator() } as MapViewState);
@@ -320,7 +334,7 @@ export default function App() {
         <h1>France Hex</h1>
         <p>{fmt(data.manifest.cells)} cases · {data.manifest.layers.length} couches de données publiques</p>
         <nav className="modes" aria-label="Mode">
-          {(["carte", "explorateur", "villes", "comparer"] as Mode[]).map((m) => (
+          {(["carte", "explorateur", "villes", "comparer", "recits"] as Mode[]).map((m) => (
             <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m}
               onClick={() => {
                 setMode(m);
@@ -330,9 +344,11 @@ export default function App() {
                 }
                 if (m === "carte" || m === "comparer") flyTo({ ...INITIAL_VIEW });
                 if (m === "comparer") { setSelected(null); setPanelOpen(true); }
+                if (m === "recits") { setPanelOpen(true); goRecit(recitI); }
+                else if (mode === "recits") setRelief3d(false);
                 if (m !== "villes" && ville) pickVille(null);
               }}>
-              {{ carte: "Carte", explorateur: "Explorateur", villes: "Villes", comparer: "Comparer" }[m]}
+              {{ carte: "Carte", explorateur: "Explorateur", villes: "Villes", comparer: "Comparer", recits: "Récits" }[m]}
             </button>
           ))}
         </nav>
@@ -352,6 +368,7 @@ export default function App() {
           {panelOpen ? "Masquer" : "Lentilles"}
         </button>
         <div className="panel-body">
+          {mode === "recits" && <Recits i={recitI} setI={goRecit} />}
           {mode === "comparer" && (
             <Comparer deps={data.deps} layerById={layerById} a={cmpA} b={cmpB} setA={setCmpA} setB={setCmpB} onLens={setLens} />
           )}

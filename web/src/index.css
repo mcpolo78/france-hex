@@ -302,3 +302,24 @@ select {
 .cmp-bars .cmp-bar.a { position: absolute; right: 50%; }
 .cmp-bars .cmp-bar.b { position: absolute; left: 50%; border-radius: 0 3px 3px 0; }
 @media (max-width: 640px) { .modes button { padding: 5px 10px; } }
+
+/* Récits */
+.recits-head { display: flex; justify-content: space-between; align-items: center; }
+.recits-head h2 { margin: 0; }
+.recits-points { display: flex; gap: 5px; }
+.recits-points button {
+  width: 10px; height: 11px; padding: 0; border: none; cursor: pointer; background: var(--border);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.recits-points button.on { background: var(--accent); }
+.recits h3 { margin: 12px 0 6px; font: 700 18px/1.2 Cinzel, Georgia, serif; letter-spacing: 0.02em; color: var(--ink); }
+.recits p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--ink); }
+.recits-nav { display: flex; justify-content: space-between; margin-top: 12px; }
+.recits-nav button {
+  font: inherit; font-size: 13px; cursor: pointer; border-radius: 999px; padding: 5px 14px;
+  background: none; color: var(--ink-2); border: 1px solid var(--border);
+}
+.recits-nav button:disabled { opacity: 0.35; cursor: default; }
+.recits-nav button.primary { background: var(--accent); color: var(--sea); border-color: var(--accent); }
+.modes { flex-wrap: wrap; }
+@media (max-width: 640px) { .modes { gap: 4px; } .modes button { padding: 4px 9px; font-size: 12.5px; } }
