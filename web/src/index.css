@@ -323,3 +323,38 @@ select {
 .recits-nav button.primary { background: var(--accent); color: var(--sea); border-color: var(--accent); }
 .modes { flex-wrap: wrap; }
 @media (max-width: 640px) { .modes { gap: 4px; } .modes button { padding: 4px 9px; font-size: 12.5px; } }
+
+/* Barre d'outils, attribution */
+.modes-sep { width: 1px; background: var(--border); margin: 2px 2px; }
+.modes button.icone { padding: 5px 10px; }
+.attribution {
+  position: absolute; right: 8px; bottom: 4px; font-size: 10.5px; color: var(--ink-2);
+  background: color-mix(in srgb, var(--surface) 80%, transparent); padding: 1px 6px; border-radius: 4px;
+}
+.attribution a { color: inherit; }
+
+/* Mode clair */
+:root[data-theme="light"] {
+  --sea: #ece7dc;
+  --sea-glow: #f8f5ee;
+  --surface: #fbf9f4;
+  --surface-2: #f1ede4;
+  --border: #d5cdbd;
+  --ink: #2a2620;
+  --ink-2: #6b6457;
+  --accent: #b7791f;
+  color-scheme: light;
+}
+:root[data-theme="light"] body { background: radial-gradient(ellipse at 50% 40%, var(--sea-glow) 0%, var(--sea) 70%); }
+:root[data-theme="light"] .title { text-shadow: 0 1px 6px rgba(255, 255, 255, 0.8); }
+:root[data-theme="light"] .panel, :root[data-theme="light"] .explorer, :root[data-theme="light"] .legende { box-shadow: 0 8px 24px rgba(60, 50, 30, 0.15); }
+:root[data-theme="light"] .tooltip { box-shadow: 0 6px 18px rgba(60, 50, 30, 0.2); }
+:root[data-theme="light"] .modes button.on, :root[data-theme="light"] .themes button.on,
+:root[data-theme="light"] .recits-nav button.primary { color: #fff; }
+:root[data-theme="light"] .fiche tr, :root[data-theme="light"] .dep-table td, :root[data-theme="light"] .ville-card tr { border-bottom-color: #0000000f; }
+:root[data-theme="light"] .scatter .grid { stroke: #00000014; }
+:root[data-theme="light"] .scatter .baseline { stroke: #00000040; }
+:root[data-theme="light"] .couches button.on { background: #b7791f1a; }
+:root[data-theme="light"] .jauge-mediane { background: var(--ink); }
+:root[data-theme="light"] .cmp-table td.cmp-v:first-child { color: #a8690f; }
+:root[data-theme="light"] .cmp-table td.cmp-v:last-child { color: #2468b8; }

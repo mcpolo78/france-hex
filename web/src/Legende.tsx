@@ -1,5 +1,5 @@
 import { fmt } from "./data";
-import { NODATA, rgb, TERRAIN, ZERO, type Scale } from "./color";
+import { nodataOf, rgb, TERRAIN, zeroOf, type Scale } from "./color";
 
 type Props = {
   titre: string;
@@ -7,10 +7,11 @@ type Props = {
   scale: Scale | null; // null : lentille Terrain
   hover: number | null;
   setHover: (i: number | null) => void;
+  light: boolean;
 };
 
 /** Légende en bande dégradée posée sur la carte. Survoler une classe isole ses cases. */
-export default function Legende({ titre, unit, scale, hover, setHover }: Props) {
+export default function Legende({ titre, unit, scale, hover, setHover, light }: Props) {
   const segs = scale
     ? scale.classes.map((c) => ({ color: rgb(c.color), from: c.from, to: c.to, label: `${fmt(c.from)} à ${fmt(c.to)}` }))
     : TERRAIN.map((t, i) => ({ color: rgb(t.color), from: i ? TERRAIN[i - 1].max : 0, to: t.max, label: t.label }));
@@ -24,7 +25,7 @@ export default function Legende({ titre, unit, scale, hover, setHover }: Props) 
       <div className="legende-ligne">
         {scale?.zeroClass && (
           <div className={`legende-extra ${hover === -1 ? "on" : ""}`} onPointerEnter={() => setHover(-1)}>
-            <span style={{ background: rgb(ZERO) }} />0
+            <span style={{ background: rgb(zeroOf(light)) }} />0
           </div>
         )}
         <div className="legende-bande">
@@ -41,7 +42,7 @@ export default function Legende({ titre, unit, scale, hover, setHover }: Props) 
           </div>
         </div>
         <div className="legende-extra">
-          <span style={{ background: rgb(NODATA), outline: "1px solid #ffffff22" }} />n.d.
+          <span style={{ background: rgb(nodataOf(light)), outline: "1px solid var(--border)" }} />n.d.
         </div>
       </div>
     </div>

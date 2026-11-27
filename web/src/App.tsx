@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import DeckGL, { type DeckGLRef } from "@deck.gl/react";
-import { H3HexagonLayer } from "@deck.gl/geo-layers";
-import { GeoJsonLayer } from "@deck.gl/layers";
+import { H3HexagonLayer, TileLayer } from "@deck.gl/geo-layers";
+import { BitmapLayer, GeoJsonLayer } from "@deck.gl/layers";
 import { FlyToInterpolator, MapView, type MapViewState, type PickingInfo } from "@deck.gl/core";
 import { insetLayout } from "./insets";
 import { cellToLatLng, gridDisk } from "h3-js";
@@ -17,11 +17,25 @@ import Villes, { RAYON } from "./Villes";
 import { makeScale, rgb, TERRAIN, terrainColor, type RGB } from "./color";
 
 const TERRAIN_ID = "terrain";
+const FOND_ZOOM = 8; // fond de carte IGN au-delà de ce zoom
 const MAIN_VIEW = new MapView({ id: "main", controller: { dragRotate: true } });
 const NARROW = typeof window !== "undefined" && window.innerWidth < 640;
 const INITIAL_VIEW = NARROW
   ? { longitude: 2.6, latitude: 44.7, zoom: 4.1, pitch: 0, bearing: 0 }
   : { longitude: 2.6, latitude: 46.5, zoom: 5.1, pitch: 0, bearing: 0 };
+
+// État partageable dans l'URL : #m=carte&l=densite&v=46.5,2.6,5.1&c=<h3>&a=75&b=48&r=2&3d=1&t=clair
+const HASH = new URLSearchParams(typeof window !== "undefined" ? window.location.hash.slice(1) : "");
+const hashView = (() => {
+  const v = HASH.get("v")?.split(",").map(Number);
+  return v && v.length >= 3 && v.every(Number.isFinite)
+    ? { latitude: v[0], longitude: v[1], zoom: v[2], pitch: v[3] ?? 0, bearing: v[4] ?? 0 }
+    : null;
+})();
+const lightDefault = (() => {
+  if (HASH.get("t")) return HASH.get("t") === "clair";
+  try { return localStorage.getItem("theme") === "clair"; } catch { return false; }
+})();
 
 // Indicateurs montrés dans la fiche d'une case
 const FICHE = [
@@ -39,8 +53,8 @@ function num(v: unknown): number | null {
 export default function App() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [lens, setLens] = useState<string>(TERRAIN_ID);
-  const [relief3d, setRelief3d] = useState(false);
+  const [lens, setLens] = useState<string>(HASH.get("l") ?? TERRAIN_ID);
+  const [relief3d, setRelief3d] = useState(HASH.get("3d") === "1");
   const [selected, setSelected] = useState<Row | null>(null);
   const [panelOpen, setPanelOpen] = useState(!NARROW);
   const deckRef = useRef<DeckGLRef>(null);
@@ -50,10 +64,13 @@ export default function App() {
     window.addEventListener("resize", on);
     return () => window.removeEventListener("resize", on);
   }, []);
-  const [mode, setMode] = useState<Mode>("carte");
-  const [view, setView] = useState<MapViewState>(INITIAL_VIEW);
-  const liveView = useRef<MapViewState>(INITIAL_VIEW);
-  const [zoomed, setZoomed] = useState(false);
+  const [mode, setMode] = useState<Mode>((HASH.get("m") as Mode) ?? "carte");
+  const [view, setView] = useState<MapViewState>(hashView ?? INITIAL_VIEW);
+  const liveView = useRef<MapViewState>(hashView ?? INITIAL_VIEW);
+  const [zoomed, setZoomed] = useState((hashView?.zoom ?? 0) > INITIAL_VIEW.zoom + 1);
+  const [fond, setFond] = useState((hashView?.zoom ?? 0) >= FOND_ZOOM);
+  const [light, setLight] = useState(lightDefault);
+  const [copie, setCopie] = useState(false);
   const [legendHover, setLegendHover] = useState<number | null>(null);
   useEffect(() => setLegendHover(null), [lens]);
   const [hoverDep, setHoverDep] = useState<string | null>(null);
@@ -61,10 +78,10 @@ export default function App() {
   const [ey, setEy] = useState("generalistes_10k");
   const [ville, setVille] = useState<Ville | null>(null);
   const [commune, setCommune] = useState<Commune | null>(null);
-  const [cmpA, setCmpA] = useState<string | null>("75");
-  const [cmpB, setCmpB] = useState<string | null>("48");
+  const [cmpA, setCmpA] = useState<string | null>(HASH.get("a") ?? "75");
+  const [cmpB, setCmpB] = useState<string | null>(HASH.get("b") ?? "48");
   const nextSlot = useRef<"A" | "B">("A");
-  const [recitI, setRecitI] = useState(0);
+  const [recitI, setRecitI] = useState(Math.min(Number(HASH.get("r")) || 0, RECITS.length - 1));
   const goRecit = (i: number) => {
     const e = RECITS[i];
     setRecitI(i);
@@ -83,8 +100,39 @@ export default function App() {
   const downAt = useRef<[number, number]>([0, 0]);
 
   useEffect(() => {
-    loadAll().then(setData).catch((e) => setError(String(e)));
+    loadAll().then((d) => {
+      setData(d);
+      const h = HASH.get("c");
+      if (h) setSelected(d.cells.find((c) => c.h3 === h) ?? null);
+    }).catch((e) => setError(String(e)));
   }, []);
+
+  // thème
+  useEffect(() => {
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    try { localStorage.setItem("theme", light ? "clair" : "sombre"); } catch { /* stockage indisponible */ }
+  }, [light]);
+
+  // URL partageable (mise à jour sans recharger, au plus toutes les 300 ms)
+  const hashTimer = useRef<number>(0);
+  const writeHash = () => {
+    window.clearTimeout(hashTimer.current);
+    hashTimer.current = window.setTimeout(() => {
+      const v = liveView.current;
+      const p = new URLSearchParams();
+      if (mode !== "carte") p.set("m", mode);
+      if (lens !== TERRAIN_ID) p.set("l", lens);
+      p.set("v", [v.latitude.toFixed(3), v.longitude.toFixed(3), v.zoom.toFixed(2),
+        ...(v.pitch || v.bearing ? [Math.round(v.pitch ?? 0), Math.round(v.bearing ?? 0)] : [])].join(","));
+      if (selected) p.set("c", selected.h3);
+      if (mode === "comparer") { if (cmpA) p.set("a", cmpA); if (cmpB) p.set("b", cmpB); }
+      if (mode === "recits") p.set("r", String(recitI));
+      if (relief3d) p.set("3d", "1");
+      if (light) p.set("t", "clair");
+      history.replaceState(null, "", "#" + p.toString().replace(/%2C/g, ","));
+    }, 300);
+  };
+  useEffect(writeHash, [mode, lens, selected, cmpA, cmpB, recitI, relief3d, light]);
 
   const layerById = useMemo(() => new Map(data?.manifest.layers.map((l) => [l.id, l]) ?? []), [data]);
   const depByCode = useMemo(() => new Map(data?.deps.map((d) => [d.dep, d]) ?? []), [data]);
@@ -129,8 +177,8 @@ export default function App() {
 
   const scale = useMemo(() => {
     if (!data || lens === TERRAIN_ID) return null;
-    return makeScale(data.cells.map((c) => num(c[lens])));
-  }, [data, lens]);
+    return makeScale(data.cells.map((c) => num(c[lens])), light);
+  }, [data, lens, light]);
 
   // rang (0..1) de chaque case pour l'extrusion 3D
   const rank = useMemo(() => {
@@ -156,13 +204,33 @@ export default function App() {
     while (i < scale.breaks.length && v > scale.breaks[i]) i++;
     return i;
   };
-  const alpha = (c: Row) => (legendHover === null || classOf(c) === legendHover ? 255 : 35);
+  const alpha = (c: Row) => (legendHover !== null && classOf(c) !== legendHover ? 35 : fond ? 165 : 255);
 
   const fill = (c: Row): RGB =>
-    lens === TERRAIN_ID ? terrainColor(num(c.altitude_moy)) : scale!.color(num(c[lens]));
+    lens === TERRAIN_ID ? terrainColor(num(c.altitude_moy), light) : scale!.color(num(c[lens]));
 
   const layers = data
     ? [
+        ...(fond ? [new TileLayer({
+          id: "fond-ign",
+          data: "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2"
+            + "&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+          minZoom: 6,
+          maxZoom: 18,
+          tileSize: 256,
+          renderSubLayers: (props) => {
+            const { west, south, east, north } = props.tile.bbox as { west: number; south: number; east: number; north: number };
+            return new BitmapLayer(props, {
+              data: undefined,
+              image: props.data,
+              bounds: [west, south, east, north],
+              // en sombre, plan IGN désaturé et assombri pour rester sous les cases
+              desaturate: light ? 0.2 : 0.9,
+              tintColor: light ? [255, 255, 255] : [80, 92, 112],
+              opacity: light ? 1 : 0.45,
+            });
+          },
+        })] : []),
         new H3HexagonLayer<Row>({
           id: "cases",
           data: data.cells,
@@ -176,7 +244,7 @@ export default function App() {
           pickable: true,
           autoHighlight: true,
           highlightColor: [255, 214, 102, 220],
-          updateTriggers: { getFillColor: [lens, scale, legendHover], getElevation: [relief3d, rank] },
+          updateTriggers: { getFillColor: [lens, scale, legendHover, light, fond], getElevation: [relief3d, rank] },
           transitions: { getFillColor: 200, getElevation: 400 },
         }),
         // copie légère pour les encarts outre-mer (seules les cases des DOM, à plat)
@@ -190,14 +258,15 @@ export default function App() {
           pickable: true,
           autoHighlight: true,
           highlightColor: [255, 214, 102, 220],
-          updateTriggers: { getFillColor: [lens, scale, legendHover] },
+          updateTriggers: { getFillColor: [lens, scale, legendHover, light] },
         }),
         new GeoJsonLayer({
           id: "departements",
           data: data.contours as never,
           stroked: true,
           filled: false,
-          getLineColor: [240, 230, 210, 90],
+          getLineColor: light ? [70, 60, 45, 110] : [240, 230, 210, 90],
+          updateTriggers: { getLineColor: light },
           lineWidthMinPixels: 1,
           pickable: false,
           parameters: { depthCompare: "always", depthWriteEnabled: false },
@@ -308,8 +377,10 @@ export default function App() {
         onViewStateChange={({ viewId, viewState }) => {
           if (viewId !== "main") return;
           liveView.current = viewState as MapViewState;
-          const z = (viewState as MapViewState).zoom > INITIAL_VIEW.zoom + 1;
-          if (z !== zoomed) setZoomed(z);
+          const zoom = (viewState as MapViewState).zoom;
+          if (zoom > INITIAL_VIEW.zoom + 1 !== zoomed) setZoomed(!zoomed);
+          if (zoom >= FOND_ZOOM !== fond) setFond(!fond);
+          writeHash();
         }}
         layers={layers}
         getTooltip={tooltip as never}
@@ -318,6 +389,10 @@ export default function App() {
       />
       </div>
 
+      {fond && (
+        <div className="attribution">Fond : <a href="https://geoservices.ign.fr/" target="_blank" rel="noreferrer">© IGN, Plan IGN</a></div>
+      )}
+
       {showInsets && insets.map((i) => (
         <div key={i.id} className="inset" style={{ left: i.x, top: i.y, width: i.size, height: i.size }}>
           <span>{i.nom}</span>
@@ -325,7 +400,7 @@ export default function App() {
       ))}
 
       {mode !== "explorateur" && (
-        <Legende titre={lens === TERRAIN_ID ? "Terrain (altitude moyenne)" : current?.label ?? lens}
+        <Legende light={light} titre={lens === TERRAIN_ID ? "Terrain (altitude moyenne)" : current?.label ?? lens}
           unit={lens === TERRAIN_ID ? "m" : current?.unit} scale={scale}
           hover={legendHover} setHover={setLegendHover} />
       )}
@@ -351,6 +426,16 @@ export default function App() {
               {{ carte: "Carte", explorateur: "Explorateur", villes: "Villes", comparer: "Comparer", recits: "Récits" }[m]}
             </button>
           ))}
+          <span className="modes-sep" />
+          <button className="icone" onClick={() => setLight(!light)} aria-label={light ? "Passer en mode sombre" : "Passer en mode clair"}
+            title={light ? "Mode sombre" : "Mode clair"}>{light ? "☾" : "☀"}</button>
+          <button className="icone" onClick={() => {
+            writeHash();
+            window.setTimeout(() => {
+              navigator.clipboard?.writeText(window.location.href).then(() => setCopie(true), () => setCopie(false));
+              window.setTimeout(() => setCopie(false), 2000);
+            }, 350);
+          }} title="Copier le lien de cette vue">{copie ? "Lien copié ✓" : "Partager"}</button>
         </nav>
         {mode !== "explorateur" && (
           <Recherche depNom={(d) => depByCode.get(d)?.nom ?? d} onPick={pickCommune} />
