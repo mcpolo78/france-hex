@@ -128,6 +128,8 @@ def main() -> None:
             "Généralistes pour 10 000 habitants : non calculé pour les cases de moins de 500 habitants.",
         ],
     }
+    # contours des départements pour le site (bordures de la carte)
+    grid.departements().to_file(OUT / "departements.geojson", driver="GeoJSON")
     (OUT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
 
     print(f"{len(c)} cases, {len(d)} départements, {len(LAYERS)} couches, population {int(c.population.sum()):,}")
