@@ -22,6 +22,8 @@ export type Manifest = {
 export type Row = Record<string, string | number | null> & { h3: string; dep: string };
 export type DepRow = Record<string, string | number | null> & { dep: string; nom: string };
 
+export type Ville = { insee: string; nom: string; population: number; lat: number; lng: number; h3: string; dep: string };
+
 const base = `${import.meta.env.BASE_URL}data/`;
 
 async function readParquet<T>(name: string): Promise<T[]> {
@@ -35,13 +37,14 @@ async function readParquet<T>(name: string): Promise<T[]> {
 }
 
 export async function loadAll() {
-  const [manifest, cells, deps, contours] = await Promise.all([
+  const [manifest, cells, deps, contours, villes] = await Promise.all([
     fetch(base + "manifest.json").then((r) => r.json() as Promise<Manifest>),
     readParquet<Row>("cells.parquet"),
     readParquet<DepRow>("departements.parquet"),
     fetch(base + "departements.geojson").then((r) => r.json()),
+    fetch(base + "villes.json").then((r) => r.json() as Promise<Ville[]>),
   ]);
-  return { manifest, cells, deps, contours };
+  return { manifest, cells, deps, contours, villes };
 }
 
 const fr = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });

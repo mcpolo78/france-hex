@@ -2,8 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import DeckGL, { type DeckGLRef } from "@deck.gl/react";
 import { H3HexagonLayer } from "@deck.gl/geo-layers";
 import { GeoJsonLayer } from "@deck.gl/layers";
-import type { PickingInfo } from "@deck.gl/core";
-import { fmt, loadAll, type DepRow, type Layer, type Manifest, type Row } from "./data";
+import { FlyToInterpolator, type MapViewState, type PickingInfo } from "@deck.gl/core";
+import { gridDisk } from "h3-js";
+import { fmt, loadAll, type DepRow, type Layer, type Manifest, type Row, type Ville } from "./data";
+import Explorer from "./Explorer";
+import Villes, { RAYON } from "./Villes";
 import { makeScale, rgb, TERRAIN, terrainColor, type RGB } from "./color";
 
 const TERRAIN_ID = "terrain";
@@ -18,7 +21,8 @@ const FICHE = [
   "part_renouvelable", "nb_catnat", "eq_total", "eq_generalistes", "eq_sup", "eq_gares",
 ];
 
-type Data = { manifest: Manifest; cells: Row[]; deps: DepRow[]; contours: unknown };
+type Data = { manifest: Manifest; cells: Row[]; deps: DepRow[]; contours: { features: { properties: { code: string } }[] }; villes: Ville[] };
+type Mode = "carte" | "explorateur" | "villes";
 
 function num(v: unknown): number | null {
   return v === null || v === undefined ? null : Number(v);
@@ -32,6 +36,16 @@ export default function App() {
   const [selected, setSelected] = useState<Row | null>(null);
   const [panelOpen, setPanelOpen] = useState(!NARROW);
   const deckRef = useRef<DeckGLRef>(null);
+  const [mode, setMode] = useState<Mode>("carte");
+  const [view, setView] = useState<MapViewState>(INITIAL_VIEW);
+  const liveView = useRef<MapViewState>(INITIAL_VIEW);
+  const [hoverDep, setHoverDep] = useState<string | null>(null);
+  const [ex, setEx] = useState("niveau_vie_median");
+  const [ey, setEy] = useState("generalistes_10k");
+  const [ville, setVille] = useState<Ville | null>(null);
+
+  const flyTo = (v: Partial<MapViewState>) =>
+    setView({ ...liveView.current, ...v, transitionDuration: 1200, transitionInterpolator: new FlyToInterpolator() } as MapViewState);
   const downAt = useRef<[number, number]>([0, 0]);
 
   useEffect(() => {
@@ -41,6 +55,36 @@ export default function App() {
   const layerById = useMemo(() => new Map(data?.manifest.layers.map((l) => [l.id, l]) ?? []), [data]);
   const depByCode = useMemo(() => new Map(data?.deps.map((d) => [d.dep, d]) ?? []), [data]);
   const current: Layer | undefined = layerById.get(lens);
+  const cellById = useMemo(() => new Map(data?.cells.map((c) => [c.h3, c]) ?? []), [data]);
+  // couches disponibles au niveau département (pour l'explorateur)
+  const depLayers = useMemo(
+    () => (data ? data.manifest.layers.filter((l) => l.id in data.deps[0] && l.id !== "denivele") : []),
+    [data],
+  );
+  const depCenter = useMemo(() => {
+    const acc = new Map<string, [number, number, number]>();
+    for (const c of data?.cells ?? []) {
+      const a = acc.get(c.dep) ?? [0, 0, 0];
+      acc.set(c.dep, [a[0] + Number(c.lat), a[1] + Number(c.lng), a[2] + 1]);
+    }
+    return new Map([...acc].map(([d, [la, ln, k]]) => [d, [la / k, ln / k] as const]));
+  }, [data]);
+  const villeCells = useMemo(
+    () => (ville ? gridDisk(ville.h3, RAYON).map((h) => cellById.get(h)).filter((c): c is Row => !!c) : []),
+    [ville, cellById],
+  );
+
+  const pickDep = (dep: string) => {
+    const c = depCenter.get(dep);
+    // décalé vers le sud pour que le département reste visible au-dessus de l'explorateur
+    if (c) flyTo({ latitude: c[0] - (NARROW ? 0.9 : 0.6), longitude: c[1], zoom: 7.4, pitch: 0 });
+    setLens(ex);
+  };
+  const pickVille = (v: Ville | null) => {
+    setVille(v);
+    if (v) flyTo({ latitude: v.lat, longitude: v.lng, zoom: 8.6 });
+    else flyTo({ ...INITIAL_VIEW });
+  };
 
   const scale = useMemo(() => {
     if (!data || lens === TERRAIN_ID) return null;
@@ -86,7 +130,29 @@ export default function App() {
           getLineColor: [240, 230, 210, 90],
           lineWidthMinPixels: 1,
           pickable: false,
-          parameters: { depthTest: false },
+          parameters: { depthCompare: "always", depthWriteEnabled: false },
+        }),
+        new GeoJsonLayer({
+          id: "departement-survole",
+          data: { type: "FeatureCollection", features: data.contours.features.filter((f) => f.properties.code === hoverDep) } as never,
+          stroked: true,
+          filled: true,
+          getFillColor: [255, 214, 102, 40],
+          getLineColor: [255, 214, 102, 255],
+          lineWidthMinPixels: 3,
+          parameters: { depthCompare: "always", depthWriteEnabled: false },
+        }),
+        new H3HexagonLayer<Row>({
+          id: "bassin-ville",
+          data: villeCells,
+          getHexagon: (d) => d.h3,
+          filled: false,
+          stroked: true,
+          extruded: false,
+          getLineColor: [255, 214, 102, 255],
+          lineWidthMinPixels: 1.5,
+          coverage: 0.9,
+          parameters: { depthCompare: "always", depthWriteEnabled: false },
         }),
       ]
     : [];
@@ -128,7 +194,10 @@ export default function App() {
         }}
       >
       <DeckGL
-        initialViewState={{ ...INITIAL_VIEW, pitch: relief3d ? 45 : 0 }}
+        initialViewState={view}
+        onViewStateChange={({ viewState }) => {
+          liveView.current = viewState as MapViewState;
+        }}
         controller={{ dragRotate: true }}
         layers={layers}
         getTooltip={tooltip as never}
@@ -140,7 +209,29 @@ export default function App() {
       <header className="title">
         <h1>France Hex</h1>
         <p>{fmt(data.manifest.cells)} cases · {data.manifest.layers.length} couches de données publiques</p>
+        <nav className="modes" aria-label="Mode">
+          {(["carte", "explorateur", "villes"] as Mode[]).map((m) => (
+            <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m}
+              onClick={() => {
+                setMode(m);
+                if (m === "explorateur") {
+                  setLens(ex);
+                  flyTo(NARROW ? { latitude: 42.5, longitude: 2.6, zoom: 3.9 } : { latitude: 44.6, longitude: 2.0, zoom: 4.8 });
+                }
+                if (m === "carte") flyTo({ ...INITIAL_VIEW });
+                if (m !== "villes" && ville) pickVille(null);
+              }}>
+              {{ carte: "Carte", explorateur: "Explorateur", villes: "Villes" }[m]}
+            </button>
+          ))}
+        </nav>
       </header>
+
+      {mode === "explorateur" && (
+        <Explorer deps={data.deps} layers={depLayers} x={ex} y={ey}
+          setX={(v) => { setEx(v); setLens(v); }} setY={setEy}
+          hoverDep={hoverDep} setHoverDep={setHoverDep} onPick={pickDep} />
+      )}
 
       <aside className={`panel ${panelOpen ? "open" : ""}`}>
         <button className="panel-toggle" onClick={() => setPanelOpen(!panelOpen)} aria-expanded={panelOpen}>
@@ -160,7 +251,10 @@ export default function App() {
               ))}
             </select>
             <label className="toggle">
-              <input type="checkbox" checked={relief3d} onChange={(e) => setRelief3d(e.target.checked)} />
+              <input type="checkbox" checked={relief3d} onChange={(e) => {
+                setRelief3d(e.target.checked);
+                flyTo({ pitch: e.target.checked ? 45 : 0 });
+              }} />
               Vue 3D (hauteur selon la valeur)
             </label>
           </section>
@@ -201,6 +295,10 @@ export default function App() {
               )}
             </p>
           </section>
+
+          {mode === "villes" && (
+            <Villes villes={data.villes} cellById={cellById} ville={ville} setVille={pickVille} />
+          )}
 
           {selected && (
             <section className="fiche">

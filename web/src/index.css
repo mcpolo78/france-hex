@@ -114,3 +114,65 @@ select {
   }
 }
 .map { position: absolute; inset: 0; }
+
+/* Modes */
+.modes { display: flex; gap: 6px; margin-top: 10px; pointer-events: auto; }
+.modes button, .ville-list button {
+  font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px;
+}
+.modes button.on, .ville-list button.on { color: var(--sea); background: var(--accent); border-color: var(--accent); }
+
+/* Explorateur */
+.explorer {
+  position: absolute; left: 16px; bottom: 16px; width: min(960px, calc(100% - 370px)); max-height: 48vh;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px 16px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.explorer-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.explorer-head h2 { margin: 0; }
+.axis-pickers { display: flex; gap: 12px; }
+.axis-pickers label { flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-2); }
+.axis-pickers select { padding: 5px 8px; }
+.explorer-body { display: flex; gap: 16px; min-height: 0; flex: 1; }
+.scatter { flex: 1.15; min-width: 0; height: auto; max-height: 34vh; }
+.scatter .grid { stroke: #ffffff12; }
+.scatter .baseline { stroke: #ffffff40; }
+.scatter .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.scatter .axis-title { fill: var(--ink-2); font-size: 11.5px; }
+.scatter .dot { fill: #338ced; stroke: var(--surface); stroke-width: 2; cursor: pointer; }
+.scatter .dot.on { fill: var(--accent); }
+.scatter .dot-label text { fill: var(--ink); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+.table-wrap { flex: 1; min-width: 0; overflow-y: auto; max-height: 34vh; }
+.dep-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.dep-table th {
+  position: sticky; top: 0; background: var(--surface); text-align: right; font-weight: 500;
+  color: var(--ink-2); padding: 4px 6px; cursor: pointer; white-space: nowrap;
+}
+.dep-table th:first-child, .dep-table td:first-child { text-align: left; }
+.dep-table td { text-align: right; padding: 3px 6px; border-bottom: 1px solid #ffffff0d; }
+.dep-table tr { cursor: pointer; }
+.dep-table tbody tr.on td { background: #ffd66622; }
+
+/* Villes */
+.ville-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.ville-list button { font-size: 12px; padding: 3px 10px; }
+.ville-card { margin-top: 14px; }
+.ville-card p { font-size: 12px; margin: 4px 0 8px; }
+.ville-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ville-card th { text-align: left; font-weight: 400; color: var(--ink-2); padding: 4px 8px 4px 0; }
+.ville-card td { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ville-card td.rank { color: var(--ink-2); font-size: 11.5px; padding-left: 8px; }
+.ville-card tr { border-bottom: 1px solid #ffffff0d; }
+
+@media (max-width: 900px) {
+  .explorer { left: 8px; right: 8px; width: auto; bottom: 8px; max-height: 60vh; z-index: 2; }
+  .explorer-body { flex-direction: column; }
+  .scatter, .table-wrap { max-height: 24vh; }
+}
+.dep-table td:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 170px; }
+.dep-table { table-layout: fixed; }
+.dep-table th:first-child { width: 44%; }
+.dep-table th { overflow: hidden; text-overflow: ellipsis; }

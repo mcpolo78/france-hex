@@ -128,6 +128,10 @@ def main() -> None:
             "Généralistes pour 10 000 habitants : non calculé pour les cases de moins de 500 habitants.",
         ],
     }
+    # grandes villes pour les « vues villes » du site
+    villes = com.nlargest(30, "population")[["insee", "nom", "population", "lat", "lng", "h3", "dep"]]
+    villes.round({"lat": 5, "lng": 5}).to_json(OUT / "villes.json", orient="records", force_ascii=False, indent=1)
+
     # contours des départements pour le site (bordures de la carte)
     grid.departements().to_file(OUT / "departements.geojson", driver="GeoJSON")
     (OUT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2))
