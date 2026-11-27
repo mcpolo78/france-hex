@@ -229,3 +229,22 @@ select {
 }
 .couches button:hover { color: var(--ink); background: #ffffff08; }
 .couches button.on { color: var(--ink); border-left-color: var(--accent); background: #ffd66614; }
+
+/* Fiche en tuile de jeu */
+.fiche-head { align-items: flex-start; }
+.tuile { flex: 1; min-width: 0; }
+.tuile-head { display: flex; gap: 12px; align-items: center; }
+.tuile-hex { width: 40px; height: 46px; flex: none; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5)); }
+.tuile-hex path { stroke: var(--accent); stroke-width: 2; }
+.tuile-titre { font: 700 17px/1.15 Cinzel, Georgia, serif; letter-spacing: 0.03em; color: var(--ink); }
+.tuile-sous { font-size: 12px; margin-top: 2px; }
+.jauges { display: flex; flex-direction: column; gap: 6px; margin: 12px 0 4px; }
+.fiche-head .jauge {
+  display: grid; grid-template-columns: 76px 1fr 36px; align-items: center; gap: 8px; padding: 0;
+  background: none; border: none; color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer; text-align: left;
+}
+.fiche-head .jauge:hover .jauge-titre { color: var(--accent); }
+.jauge-barre { position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.jauge-rempli { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #1757ac, #8fc1f7); border-radius: 4px; }
+.jauge-mediane { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 2px; background: var(--ink); opacity: 0.55; }
+.jauge-val { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }

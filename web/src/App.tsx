@@ -9,6 +9,7 @@ import Recherche, { type Commune } from "./Recherche";
 import { fmt, loadAll, type DepRow, type Layer, type Manifest, type Row, type Ville } from "./data";
 import Explorer from "./Explorer";
 import Lentilles from "./Lentilles";
+import Tuile from "./Tuile";
 import Villes, { RAYON } from "./Villes";
 import { makeScale, rgb, TERRAIN, terrainColor, type RGB } from "./color";
 
@@ -302,6 +303,38 @@ export default function App() {
           {panelOpen ? "Masquer" : "Lentilles"}
         </button>
         <div className="panel-body">
+          {selected && (
+            <section className="fiche">
+              <div className="fiche-head">
+                <Tuile cells={data.cells} cell={selected} layerById={layerById} color={rgb(fill(selected))}
+                  titre={commune?.[2] === selected.h3 ? commune[0] : selDep?.nom ?? selected.dep}
+                  sousTitre={commune?.[2] === selected.h3
+                    ? `${selDep?.nom ?? ""} · ${fmt(commune[3])} hab. dans la commune`
+                    : `Case de ~36 km² · ${fmt(selected.population)} hab.`}
+                  onLens={setLens} />
+                <button onClick={() => { setSelected(null); setCommune(null); }} aria-label="Fermer la fiche">×</button>
+              </div>
+              <p className="muted">Jauges : centile de la case parmi toutes les cases (le trait marque la médiane ; cliquer pour afficher la lentille). Case {selected.h3} · {Number(selected.lat).toFixed(2)}°N, {Number(selected.lng).toFixed(2)}°E</p>
+              <table>
+                <tbody>
+                  {FICHE.map((k) => {
+                    const l = layerById.get(k);
+                    return (
+                      <tr key={k} className={k === lens ? "active" : ""} onClick={() => setLens(k)}>
+                        <th>{l?.label ?? k}</th>
+                        <td>{fmt(selected[k], l?.unit)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {selDep && (
+                <p className="muted">
+                  Département : {fmt(selDep.population)} hab., niveau de vie médian {fmt(selDep.niveau_vie_median, "€")}
+                </p>
+              )}
+            </section>
+          )}
           <section>
             <h2>Lentille</h2>
             <Lentilles themes={themes} layers={data.manifest.layers} lens={lens} terrainId={TERRAIN_ID} setLens={setLens} />
@@ -355,36 +388,6 @@ export default function App() {
             <Villes villes={data.villes} cellById={cellById} ville={ville} setVille={pickVille} />
           )}
 
-          {selected && (
-            <section className="fiche">
-              <div className="fiche-head">
-                <h2>{commune?.[2] === selected.h3 ? commune[0] : selDep?.nom ?? selected.dep}</h2>
-                <button onClick={() => { setSelected(null); setCommune(null); }} aria-label="Fermer la fiche">×</button>
-              </div>
-              {commune?.[2] === selected.h3 && (
-                <p className="muted">Commune de {fmt(commune[3])} hab. · {selDep?.nom}. Les chiffres portent sur toute la case (~36 km²).</p>
-              )}
-              <p className="muted">Case {selected.h3} · {Number(selected.lat).toFixed(2)}°N, {Number(selected.lng).toFixed(2)}°E</p>
-              <table>
-                <tbody>
-                  {FICHE.map((k) => {
-                    const l = layerById.get(k);
-                    return (
-                      <tr key={k} className={k === lens ? "active" : ""} onClick={() => setLens(k)}>
-                        <th>{l?.label ?? k}</th>
-                        <td>{fmt(selected[k], l?.unit)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              {selDep && (
-                <p className="muted">
-                  Département : {fmt(selDep.population)} hab., niveau de vie médian {fmt(selDep.niveau_vie_median, "€")}
-                </p>
-              )}
-            </section>
-          )}
         </div>
       </aside>
     </div>
