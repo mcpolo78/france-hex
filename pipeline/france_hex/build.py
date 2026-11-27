@@ -157,6 +157,12 @@ def main() -> None:
     villes = com.nlargest(30, "population")[["insee", "nom", "population", "lat", "lng", "h3", "dep"]]
     villes.round({"lat": 5, "lng": 5}).to_json(OUT / "villes.json", orient="records", force_ascii=False, indent=1)
 
+    # index de recherche des communes (tableaux compacts : nom, insee, h3, population)
+    idx = com.sort_values("population", ascending=False)
+    rows = [[r.nom, r.insee, r.h3, None if pd.isna(r.population) else int(r.population)]
+            for r in idx.itertuples()]
+    (OUT / "communes.json").write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")))
+
     # contours des départements pour le site (bordures de la carte), simplifiés (~300 m)
     deps_geo = grid.departements()
     deps_geo["geometry"] = deps_geo.geometry.simplify(0.003)

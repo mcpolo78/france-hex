@@ -46,9 +46,11 @@ def load() -> pd.DataFrame:
     geo["lat"], geo["lng"] = pts.y, pts.x
     geo["surface_km2"] = geo.to_crs(2154).area / 1e6
     df = (
-        pd.DataFrame(geo.drop(columns=["geometry", "nom"]))
+        pd.DataFrame(geo.drop(columns=["geometry"]).rename(columns={"nom": "nom_geo"}))
         .merge(population(), on="insee", how="left")
         .merge(revenus(), on="insee", how="left")
     )
+    # Mayotte n'a pas de populations légales : le nom vient alors des contours
+    df["nom"] = df.nom.fillna(df.pop("nom_geo"))
     df["h3"] = [h3.latlng_to_cell(a, b, RES) for a, b in zip(df.lat, df.lng)]
     return df

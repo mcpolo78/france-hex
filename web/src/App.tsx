@@ -4,7 +4,8 @@ import { H3HexagonLayer } from "@deck.gl/geo-layers";
 import { GeoJsonLayer } from "@deck.gl/layers";
 import { FlyToInterpolator, MapView, type MapViewState, type PickingInfo } from "@deck.gl/core";
 import { insetLayout } from "./insets";
-import { gridDisk } from "h3-js";
+import { cellToLatLng, gridDisk } from "h3-js";
+import Recherche, { type Commune } from "./Recherche";
 import { fmt, loadAll, type DepRow, type Layer, type Manifest, type Row, type Ville } from "./data";
 import Explorer from "./Explorer";
 import Villes, { RAYON } from "./Villes";
@@ -47,10 +48,12 @@ export default function App() {
   const [mode, setMode] = useState<Mode>("carte");
   const [view, setView] = useState<MapViewState>(INITIAL_VIEW);
   const liveView = useRef<MapViewState>(INITIAL_VIEW);
+  const [zoomed, setZoomed] = useState(false);
   const [hoverDep, setHoverDep] = useState<string | null>(null);
   const [ex, setEx] = useState("niveau_vie_median");
   const [ey, setEy] = useState("generalistes_10k");
   const [ville, setVille] = useState<Ville | null>(null);
+  const [commune, setCommune] = useState<Commune | null>(null);
 
   const flyTo = (v: Partial<MapViewState>) =>
     setView({ ...liveView.current, ...v, transitionDuration: 1200, transitionInterpolator: new FlyToInterpolator() } as MapViewState);
@@ -87,6 +90,13 @@ export default function App() {
     // décalé vers le sud pour que le département reste visible au-dessus de l'explorateur
     if (c) flyTo({ latitude: c[0] - (NARROW ? 0.9 : 0.6), longitude: c[1], zoom: 7.4, pitch: 0 });
     setLens(ex);
+  };
+  const pickCommune = (c: Commune) => {
+    const [lat, lng] = cellToLatLng(c[2]);
+    setCommune(c);
+    setSelected(cellById.get(c[2]) ?? null);
+    setPanelOpen(true);
+    flyTo({ latitude: NARROW ? lat - 0.25 : lat, longitude: lng, zoom: NARROW ? 7.2 : 7.8, pitch: 0 });
   };
   const pickVille = (v: Ville | null) => {
     setVille(v);
@@ -166,6 +176,18 @@ export default function App() {
           parameters: { depthCompare: "always", depthWriteEnabled: false },
         }),
         new H3HexagonLayer<Row>({
+          id: "case-choisie",
+          data: selected ? [selected] : [],
+          getHexagon: (d) => d.h3,
+          filled: false,
+          stroked: true,
+          extruded: false,
+          getLineColor: [255, 214, 102, 255],
+          lineWidthMinPixels: 3,
+          coverage: 1,
+          parameters: { depthCompare: "always", depthWriteEnabled: false },
+        }),
+        new H3HexagonLayer<Row>({
           id: "bassin-ville",
           data: villeCells,
           getHexagon: (d) => d.h3,
@@ -194,7 +216,7 @@ export default function App() {
     };
   };
 
-  const showInsets = mode !== "explorateur";
+  const showInsets = mode !== "explorateur" && !zoomed;
   const insets = insetLayout(height, showInsets);
 
   if (error) return <div className="splash">Impossible de charger les données : {error}</div>;
@@ -216,16 +238,20 @@ export default function App() {
           const pick = deckRef.current?.pickObject({ x: e.clientX - r.left, y: e.clientY - r.top, radius: 2 });
           const obj = (pick?.layer?.id === "cases" || pick?.layer?.id === "dom-cases" ? pick.object : null) as Row | null;
           setSelected(obj);
+          setCommune(null);
           if (obj) setPanelOpen(true);
         }}
       >
       <DeckGL
         views={[MAIN_VIEW, ...insets.map((i) => i.view)]}
         layerFilter={({ layer, viewport }) =>
-          viewport.id === "main" ? layer.id !== "dom-cases" : layer.id === "dom-cases" || layer.id === "bassin-ville"}
+          viewport.id === "main" ? layer.id !== "dom-cases" : layer.id === "dom-cases" || layer.id === "bassin-ville" || layer.id === "case-choisie"}
         initialViewState={{ main: view }}
         onViewStateChange={({ viewId, viewState }) => {
-          if (viewId === "main") liveView.current = viewState as MapViewState;
+          if (viewId !== "main") return;
+          liveView.current = viewState as MapViewState;
+          const z = (viewState as MapViewState).zoom > INITIAL_VIEW.zoom + 1;
+          if (z !== zoomed) setZoomed(z);
         }}
         layers={layers}
         getTooltip={tooltip as never}
@@ -259,6 +285,9 @@ export default function App() {
             </button>
           ))}
         </nav>
+        {mode !== "explorateur" && (
+          <Recherche depNom={(d) => depByCode.get(d)?.nom ?? d} onPick={pickCommune} />
+        )}
       </header>
 
       {mode === "explorateur" && (
@@ -337,9 +366,12 @@ export default function App() {
           {selected && (
             <section className="fiche">
               <div className="fiche-head">
-                <h2>{selDep?.nom ?? selected.dep}</h2>
-                <button onClick={() => setSelected(null)} aria-label="Fermer la fiche">×</button>
+                <h2>{commune?.[2] === selected.h3 ? commune[0] : selDep?.nom ?? selected.dep}</h2>
+                <button onClick={() => { setSelected(null); setCommune(null); }} aria-label="Fermer la fiche">×</button>
               </div>
+              {commune?.[2] === selected.h3 && (
+                <p className="muted">Commune de {fmt(commune[3])} hab. · {selDep?.nom}. Les chiffres portent sur toute la case (~36 km²).</p>
+              )}
               <p className="muted">Case {selected.h3} · {Number(selected.lat).toFixed(2)}°N, {Number(selected.lng).toFixed(2)}°E</p>
               <table>
                 <tbody>
