@@ -248,3 +248,29 @@ select {
 .jauge-rempli { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #1757ac, #8fc1f7); border-radius: 4px; }
 .jauge-mediane { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 2px; background: var(--ink); opacity: 0.55; }
 .jauge-val { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* Légende sur la carte */
+.legende {
+  position: absolute; left: 632px; bottom: 16px; width: min(420px, calc(100% - 632px - 372px)); z-index: 1;
+  padding: 8px 12px 6px; border-radius: 8px; border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(4px);
+}
+.legende-titre { font-size: 12px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.legende-ligne { display: flex; gap: 8px; align-items: flex-start; }
+.legende-bande { flex: 1; min-width: 0; }
+.legende-cases { display: flex; height: 12px; border-radius: 3px; overflow: hidden; }
+.legende-cases span { flex: 1; cursor: crosshair; transition: opacity 0.15s, transform 0.15s; }
+.legende-cases span.off { opacity: 0.25; }
+.legende-cases span.on { transform: scaleY(1.25); }
+.legende-ticks { position: relative; height: 16px; font-size: 10.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.legende-ticks span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+.legende-extra { display: flex; gap: 4px; align-items: center; font-size: 10.5px; color: var(--ink-2); cursor: crosshair; height: 12px; }
+.legende-extra span { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.legende-extra.on { color: var(--accent); }
+@media (max-width: 1100px) {
+  .legende { left: 16px; right: 16px; bottom: auto; top: 168px; width: auto; max-width: 420px; }
+}
+@media (max-width: 640px) {
+  .legende { top: 160px; right: 16px; max-width: none; }
+  .legende-ticks span:nth-child(even) { display: none; }
+}

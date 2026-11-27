@@ -10,6 +10,7 @@ import { fmt, loadAll, type DepRow, type Layer, type Manifest, type Row, type Vi
 import Explorer from "./Explorer";
 import Lentilles from "./Lentilles";
 import Tuile from "./Tuile";
+import Legende from "./Legende";
 import Villes, { RAYON } from "./Villes";
 import { makeScale, rgb, TERRAIN, terrainColor, type RGB } from "./color";
 
@@ -17,7 +18,7 @@ const TERRAIN_ID = "terrain";
 const MAIN_VIEW = new MapView({ id: "main", controller: { dragRotate: true } });
 const NARROW = typeof window !== "undefined" && window.innerWidth < 640;
 const INITIAL_VIEW = NARROW
-  ? { longitude: 2.6, latitude: 45.2, zoom: 4.1, pitch: 0, bearing: 0 }
+  ? { longitude: 2.6, latitude: 44.7, zoom: 4.1, pitch: 0, bearing: 0 }
   : { longitude: 2.6, latitude: 46.5, zoom: 5.1, pitch: 0, bearing: 0 };
 
 // Indicateurs montrés dans la fiche d'une case
@@ -51,6 +52,8 @@ export default function App() {
   const [view, setView] = useState<MapViewState>(INITIAL_VIEW);
   const liveView = useRef<MapViewState>(INITIAL_VIEW);
   const [zoomed, setZoomed] = useState(false);
+  const [legendHover, setLegendHover] = useState<number | null>(null);
+  useEffect(() => setLegendHover(null), [lens]);
   const [hoverDep, setHoverDep] = useState<string | null>(null);
   const [ex, setEx] = useState("niveau_vie_median");
   const [ey, setEy] = useState("generalistes_10k");
@@ -123,6 +126,20 @@ export default function App() {
 
   const domCells = useMemo(() => data?.cells.filter((c) => c.dep.startsWith("97")) ?? [], [data]);
 
+  const classOf = (c: Row): number | null => {
+    if (lens === TERRAIN_ID) {
+      const a = num(c.altitude_moy);
+      return a === null ? null : TERRAIN.findIndex((t) => a < t.max);
+    }
+    const v = num(c[lens]);
+    if (v === null || !scale) return null;
+    if (scale.zeroClass && v === 0) return -1;
+    let i = 0;
+    while (i < scale.breaks.length && v > scale.breaks[i]) i++;
+    return i;
+  };
+  const alpha = (c: Row) => (legendHover === null || classOf(c) === legendHover ? 255 : 35);
+
   const fill = (c: Row): RGB =>
     lens === TERRAIN_ID ? terrainColor(num(c.altitude_moy)) : scale!.color(num(c[lens]));
 
@@ -132,7 +149,7 @@ export default function App() {
           id: "cases",
           data: data.cells,
           getHexagon: (d) => d.h3,
-          getFillColor: (d) => fill(d),
+          getFillColor: (d) => [...fill(d), alpha(d)] as [number, number, number, number],
           getElevation: (d) => (relief3d ? (rank.has(d.h3) ? 3000 + 60000 * rank.get(d.h3)! ** 2 : 800) : 0),
           extruded: relief3d,
           coverage: 0.9,
@@ -141,21 +158,21 @@ export default function App() {
           pickable: true,
           autoHighlight: true,
           highlightColor: [255, 214, 102, 220],
-          updateTriggers: { getFillColor: [lens, scale], getElevation: [relief3d, rank] },
-          transitions: { getFillColor: 300, getElevation: 400 },
+          updateTriggers: { getFillColor: [lens, scale, legendHover], getElevation: [relief3d, rank] },
+          transitions: { getFillColor: 200, getElevation: 400 },
         }),
         // copie légère pour les encarts outre-mer (seules les cases des DOM, à plat)
         new H3HexagonLayer<Row>({
           id: "dom-cases",
           data: domCells,
           getHexagon: (d) => d.h3,
-          getFillColor: (d) => fill(d),
+          getFillColor: (d) => [...fill(d), alpha(d)] as [number, number, number, number],
           extruded: false,
           coverage: 0.9,
           pickable: true,
           autoHighlight: true,
           highlightColor: [255, 214, 102, 220],
-          updateTriggers: { getFillColor: [lens, scale] },
+          updateTriggers: { getFillColor: [lens, scale, legendHover] },
         }),
         new GeoJsonLayer({
           id: "departements",
@@ -268,6 +285,12 @@ export default function App() {
         </div>
       ))}
 
+      {mode !== "explorateur" && (
+        <Legende titre={lens === TERRAIN_ID ? "Terrain (altitude moyenne)" : current?.label ?? lens}
+          unit={lens === TERRAIN_ID ? "m" : current?.unit} scale={scale}
+          hover={legendHover} setHover={setLegendHover} />
+      )}
+
       <header className="title">
         <h1>France Hex</h1>
         <p>{fmt(data.manifest.cells)} cases · {data.manifest.layers.length} couches de données publiques</p>
@@ -347,33 +370,7 @@ export default function App() {
             </label>
           </section>
 
-          <section className="legend" aria-label="Légende">
-            {lens === TERRAIN_ID ? (
-              TERRAIN.map((t) => (
-                <div key={t.label} className="legend-row">
-                  <span className="swatch" style={{ background: rgb(t.color) }} />
-                  {t.label}
-                </div>
-              ))
-            ) : (
-              <>
-                <div className="legend-unit">{current?.unit}</div>
-                {scale?.zeroClass && (
-                  <div className="legend-row">
-                    <span className="swatch" style={{ background: "#2a3442" }} />Aucun (0)
-                  </div>
-                )}
-                {scale?.classes.map((c, i) => (
-                  <div key={i} className="legend-row">
-                    <span className="swatch" style={{ background: rgb(c.color) }} />
-                    {fmt(c.from)} à {fmt(c.to)}
-                  </div>
-                ))}
-                <div className="legend-row muted">
-                  <span className="swatch" style={{ background: "#1c232d" }} />Non disponible
-                </div>
-              </>
-            )}
+          <section className="legend" aria-label="Source">
             <p className="source">
               Source :{" "}
               {lens === TERRAIN_ID ? (
