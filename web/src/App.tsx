@@ -8,6 +8,7 @@ import { cellToLatLng, gridDisk } from "h3-js";
 import Recherche, { type Commune } from "./Recherche";
 import { fmt, loadAll, type DepRow, type Layer, type Manifest, type Row, type Ville } from "./data";
 import Explorer from "./Explorer";
+import Lentilles from "./Lentilles";
 import Villes, { RAYON } from "./Villes";
 import { makeScale, rgb, TERRAIN, terrainColor, type RGB } from "./color";
 
@@ -303,16 +304,7 @@ export default function App() {
         <div className="panel-body">
           <section>
             <h2>Lentille</h2>
-            <select value={lens} onChange={(e) => setLens(e.target.value)} aria-label="Choisir une lentille">
-              <option value={TERRAIN_ID}>Terrain (relief)</option>
-              {themes.map((t) => (
-                <optgroup key={t} label={t}>
-                  {data.manifest.layers.filter((l) => l.theme === t).map((l) => (
-                    <option key={l.id} value={l.id}>{l.label}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <Lentilles themes={themes} layers={data.manifest.layers} lens={lens} terrainId={TERRAIN_ID} setLens={setLens} />
             <label className="toggle">
               <input type="checkbox" checked={relief3d} onChange={(e) => {
                 setRelief3d(e.target.checked);

@@ -46,7 +46,7 @@ a { color: var(--accent); }
 .title p { margin: 4px 0 0; color: var(--ink-2); font-size: 13px; }
 
 .panel {
-  position: absolute; top: 16px; right: 16px; width: 320px; max-height: calc(100% - 32px);
+  position: absolute; top: 16px; right: 16px; width: 340px; max-height: calc(100% - 32px);
   display: flex; flex-direction: column;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--border); border-radius: 10px;
@@ -209,3 +209,23 @@ select {
 .recherche li.on { background: var(--surface-2); color: var(--accent); }
 .recherche li .muted { font-size: 12px; }
 @media (max-width: 640px) { .recherche { width: calc(100vw - 32px); } }
+
+/* Lentilles en pictogrammes */
+.themes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.themes button {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; cursor: pointer;
+  color: var(--ink-2); font: inherit; font-size: 9.5px; letter-spacing: 0.01em;
+  clip-path: polygon(50% 0, 100% 14%, 100% 86%, 50% 100%, 0 86%, 0 14%);
+}
+.themes button:hover { color: var(--ink); }
+.themes button.on { background: var(--accent); color: var(--sea); border-color: var(--accent); }
+.themes svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.themes span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.couches { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.couches button {
+  width: 100%; text-align: left; background: none; border: none; border-left: 2px solid transparent;
+  color: var(--ink-2); font: inherit; font-size: 13px; padding: 4px 8px; cursor: pointer; border-radius: 0 4px 4px 0;
+}
+.couches button:hover { color: var(--ink); background: #ffffff08; }
+.couches button.on { color: var(--ink); border-left-color: var(--accent); background: #ffd66614; }
