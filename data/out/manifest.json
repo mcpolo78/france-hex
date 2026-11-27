@@ -1,0 +1,103 @@
+{
+  "h3_resolution": 6,
+  "cells": 16350,
+  "layers": [
+    {
+      "id": "population",
+      "label": "Population",
+      "unit": "habitants",
+      "agg": "sum",
+      "source": "INSEE, populations légales 2022",
+      "url": "https://www.insee.fr/fr/statistiques/8290591"
+    },
+    {
+      "id": "densite",
+      "label": "Densité",
+      "unit": "hab./km²",
+      "agg": "derived",
+      "source": "INSEE + IGN",
+      "url": "https://www.insee.fr/fr/statistiques/8290591"
+    },
+    {
+      "id": "niveau_vie_median",
+      "label": "Niveau de vie médian",
+      "unit": "€/an",
+      "agg": "mean_pop",
+      "source": "INSEE, Filosofi 2021",
+      "url": "https://www.insee.fr/fr/statistiques/7756729"
+    },
+    {
+      "id": "mw_total",
+      "label": "Puissance installée : total",
+      "unit": "MW",
+      "agg": "sum",
+      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
+    },
+    {
+      "id": "mw_nucleaire",
+      "label": "Puissance installée : nucleaire",
+      "unit": "MW",
+      "agg": "sum",
+      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
+    },
+    {
+      "id": "mw_hydraulique",
+      "label": "Puissance installée : hydraulique",
+      "unit": "MW",
+      "agg": "sum",
+      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
+    },
+    {
+      "id": "mw_eolien",
+      "label": "Puissance installée : eolien",
+      "unit": "MW",
+      "agg": "sum",
+      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
+    },
+    {
+      "id": "mw_solaire",
+      "label": "Puissance installée : solaire",
+      "unit": "MW",
+      "agg": "sum",
+      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
+    },
+    {
+      "id": "mw_thermique",
+      "label": "Puissance installée : thermique",
+      "unit": "MW",
+      "agg": "sum",
+      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
+    },
+    {
+      "id": "mw_bioenergies",
+      "label": "Puissance installée : bioenergies",
+      "unit": "MW",
+      "agg": "sum",
+      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
+    },
+    {
+      "id": "part_renouvelable",
+      "label": "Part renouvelable de la puissance installée",
+      "unit": "%",
+      "agg": "derived",
+      "source": "ODRE",
+      "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
+    },
+    {
+      "id": "taux_pauvrete",
+      "label": "Taux de pauvreté",
+      "unit": "%",
+      "agg": "mean_pop",
+      "source": "INSEE, Filosofi 2021",
+      "url": "https://www.insee.fr/fr/statistiques/7756729"
+    }
+  ],
+  "notes": "Valeurs Filosofi des cases et départements : moyenne des médianes communales pondérée par la population (approximation)."
+}
