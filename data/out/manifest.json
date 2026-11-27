@@ -1,11 +1,21 @@
 {
   "h3_resolution": 6,
   "cells": 16350,
+  "departements": 96,
+  "themes": [
+    "Population",
+    "Revenus",
+    "Énergie",
+    "Relief",
+    "Risques",
+    "Équipements"
+  ],
   "layers": [
     {
       "id": "population",
       "label": "Population",
       "unit": "habitants",
+      "theme": "Population",
       "agg": "sum",
       "source": "INSEE, populations légales 2022",
       "url": "https://www.insee.fr/fr/statistiques/8290591"
@@ -14,90 +24,340 @@
       "id": "densite",
       "label": "Densité",
       "unit": "hab./km²",
+      "theme": "Population",
       "agg": "derived",
-      "source": "INSEE + IGN",
+      "source": "INSEE, populations légales 2022",
       "url": "https://www.insee.fr/fr/statistiques/8290591"
     },
     {
       "id": "niveau_vie_median",
       "label": "Niveau de vie médian",
       "unit": "€/an",
+      "theme": "Revenus",
+      "agg": "mean_pop",
+      "source": "INSEE, Filosofi 2021",
+      "url": "https://www.insee.fr/fr/statistiques/7756729"
+    },
+    {
+      "id": "taux_pauvrete",
+      "label": "Taux de pauvreté",
+      "unit": "%",
+      "theme": "Revenus",
       "agg": "mean_pop",
       "source": "INSEE, Filosofi 2021",
       "url": "https://www.insee.fr/fr/statistiques/7756729"
     },
     {
       "id": "mw_total",
-      "label": "Puissance installée : total",
+      "label": "Puissance électrique installée (toutes filières)",
       "unit": "MW",
+      "theme": "Énergie",
       "agg": "sum",
-      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "source": "ODRE, registre national des installations au 31/12/2024",
       "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
     },
     {
       "id": "mw_nucleaire",
-      "label": "Puissance installée : nucleaire",
+      "label": "Puissance électrique installée (nucléaire)",
       "unit": "MW",
+      "theme": "Énergie",
       "agg": "sum",
-      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "source": "ODRE, registre national des installations au 31/12/2024",
       "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
     },
     {
       "id": "mw_hydraulique",
-      "label": "Puissance installée : hydraulique",
+      "label": "Puissance électrique installée (hydraulique)",
       "unit": "MW",
+      "theme": "Énergie",
       "agg": "sum",
-      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "source": "ODRE, registre national des installations au 31/12/2024",
       "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
     },
     {
       "id": "mw_eolien",
-      "label": "Puissance installée : eolien",
+      "label": "Puissance électrique installée (éolien)",
       "unit": "MW",
+      "theme": "Énergie",
       "agg": "sum",
-      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "source": "ODRE, registre national des installations au 31/12/2024",
       "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
     },
     {
       "id": "mw_solaire",
-      "label": "Puissance installée : solaire",
+      "label": "Puissance électrique installée (solaire)",
       "unit": "MW",
+      "theme": "Énergie",
       "agg": "sum",
-      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "source": "ODRE, registre national des installations au 31/12/2024",
       "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
     },
     {
       "id": "mw_thermique",
-      "label": "Puissance installée : thermique",
+      "label": "Puissance électrique installée (thermique fossile)",
       "unit": "MW",
+      "theme": "Énergie",
       "agg": "sum",
-      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "source": "ODRE, registre national des installations au 31/12/2024",
       "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
     },
     {
       "id": "mw_bioenergies",
-      "label": "Puissance installée : bioenergies",
+      "label": "Puissance électrique installée (bioénergies)",
       "unit": "MW",
+      "theme": "Énergie",
       "agg": "sum",
-      "source": "ODRE, registre national des installations électriques au 31/12/2024",
+      "source": "ODRE, registre national des installations au 31/12/2024",
       "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
     },
     {
       "id": "part_renouvelable",
       "label": "Part renouvelable de la puissance installée",
       "unit": "%",
+      "theme": "Énergie",
       "agg": "derived",
-      "source": "ODRE",
+      "source": "ODRE, registre national des installations au 31/12/2024",
       "url": "https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege-311224/"
     },
     {
-      "id": "taux_pauvrete",
-      "label": "Taux de pauvreté",
-      "unit": "%",
-      "agg": "mean_pop",
-      "source": "INSEE, Filosofi 2021",
-      "url": "https://www.insee.fr/fr/statistiques/7756729"
+      "id": "altitude_moy",
+      "label": "Altitude moyenne",
+      "unit": "m",
+      "theme": "Relief",
+      "agg": "cell",
+      "source": "IGN, RGE ALTI (7 points par case)",
+      "url": "https://geoservices.ign.fr/documentation/services/services-geoplateforme/altimetrie"
+    },
+    {
+      "id": "altitude_max",
+      "label": "Altitude maximale",
+      "unit": "m",
+      "theme": "Relief",
+      "agg": "cell",
+      "source": "IGN, RGE ALTI (7 points par case)",
+      "url": "https://geoservices.ign.fr/documentation/services/services-geoplateforme/altimetrie"
+    },
+    {
+      "id": "denivele",
+      "label": "Dénivelé",
+      "unit": "m",
+      "theme": "Relief",
+      "agg": "cell",
+      "source": "IGN, RGE ALTI (7 points par case)",
+      "url": "https://geoservices.ign.fr/documentation/services/services-geoplateforme/altimetrie"
+    },
+    {
+      "id": "nb_catnat",
+      "label": "Arrêtés de catastrophe naturelle",
+      "unit": "arrêtés",
+      "theme": "Risques",
+      "agg": "sum",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "nb_risques",
+      "label": "Nombre moyen de familles de risques par commune",
+      "unit": "risques",
+      "theme": "Risques",
+      "agg": "mean",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "risque_inondation",
+      "label": "Communes exposées : inondation",
+      "unit": "% des communes",
+      "theme": "Risques",
+      "agg": "share",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "risque_submersion_marine",
+      "label": "Communes exposées : submersion marine",
+      "unit": "% des communes",
+      "theme": "Risques",
+      "agg": "share",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "risque_mouvement_terrain",
+      "label": "Communes exposées : mouvement de terrain",
+      "unit": "% des communes",
+      "theme": "Risques",
+      "agg": "share",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "risque_feu_foret",
+      "label": "Communes exposées : feu de forêt",
+      "unit": "% des communes",
+      "theme": "Risques",
+      "agg": "share",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "risque_industriel",
+      "label": "Communes exposées : risque industriel",
+      "unit": "% des communes",
+      "theme": "Risques",
+      "agg": "share",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "risque_nucleaire",
+      "label": "Communes exposées : risque nucléaire",
+      "unit": "% des communes",
+      "theme": "Risques",
+      "agg": "share",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "risque_rupture_barrage",
+      "label": "Communes exposées : rupture de barrage",
+      "unit": "% des communes",
+      "theme": "Risques",
+      "agg": "share",
+      "source": "Géorisques, base GASPAR",
+      "url": "https://www.georisques.gouv.fr/doc-api"
+    },
+    {
+      "id": "eq_total",
+      "label": "Équipements et services (tous)",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_generalistes",
+      "label": "Médecins généralistes",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_hopitaux",
+      "label": "Établissements de soins de courte durée",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_urgences",
+      "label": "Services d'urgences",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_lycees",
+      "label": "Lycées",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_sup",
+      "label": "Enseignement supérieur",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_gares",
+      "label": "Gares de voyageurs",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_gares_nationales",
+      "label": "Gares d'intérêt national",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_aeroports",
+      "label": "Aéroports",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_alimentaire",
+      "label": "Commerces alimentaires",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_sport",
+      "label": "Équipements sportifs",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_culture",
+      "label": "Équipements culturels",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "eq_ski",
+      "label": "Domaines skiables",
+      "unit": "équipements",
+      "theme": "Équipements",
+      "agg": "cell_sum",
+      "source": "INSEE, Base permanente des équipements 2025",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
+    },
+    {
+      "id": "generalistes_10k",
+      "label": "Médecins généralistes pour 10 000 habitants",
+      "unit": "pour 10 000 hab.",
+      "theme": "Équipements",
+      "agg": "derived",
+      "source": "INSEE, BPE 2025 et populations légales",
+      "url": "https://www.insee.fr/fr/statistiques/8217525"
     }
   ],
-  "notes": "Valeurs Filosofi des cases et départements : moyenne des médianes communales pondérée par la population (approximation)."
+  "notes": [
+    "Chaque commune est rattachée à la case qui contient son point intérieur.",
+    "Revenus des cases et départements : moyenne des médianes communales pondérée par la population.",
+    "Relief : altitude échantillonnée en 7 points par case (centre et mi-chemin des sommets).",
+    "Généralistes pour 10 000 habitants : non calculé pour les cases de moins de 500 habitants."
+  ]
 }
